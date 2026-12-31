@@ -714,6 +714,123 @@ select {
   background: linear-gradient(90deg, #16a34a, #4ade80);
 }
 
+/* Share Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.share-modal {
+  width: min(94vw, 440px);
+  padding: 18px 20px;
+  background: #ffffff;
+}
+
+.share-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.share-modal-head h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.modal-close-btn {
+  border: 2px solid var(--navy);
+  background: #f1f5f9;
+  color: var(--navy);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.modal-close-btn:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.share-modal-sub {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.share-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.share-app-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2.5px solid #0f172a;
+  font-weight: 800;
+  font-size: 0.88rem;
+  text-decoration: none;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease, filter 0.12s;
+}
+
+.share-app-btn:hover { filter: brightness(1.08); }
+.share-app-btn:active { transform: translateY(2px); }
+
+.share-wa { background: linear-gradient(180deg, #25d366, #128c7e); }
+.share-tg { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+.share-li { background: linear-gradient(180deg, #0a66c2, #004182); }
+.share-x  { background: linear-gradient(180deg, #334155, #0f172a); }
+
+.share-ico {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.share-native-btn {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.share-url-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.share-url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--navy);
+  background: #f8fafc;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  direction: ltr;
+}
+
 .hidden {
   display: none !important;
 }

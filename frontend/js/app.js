@@ -12,6 +12,15 @@ const renderer = new CheckpointRenderer(canvas, i18n);
 const els = {
   muteToggleBtn: document.getElementById("muteToggleBtn"),
   shareBtn: document.getElementById("shareBtn"),
+  shareModal: document.getElementById("shareModal"),
+  closeShareModalBtn: document.getElementById("closeShareModalBtn"),
+  shareWhatsapp: document.getElementById("shareWhatsapp"),
+  shareTelegram: document.getElementById("shareTelegram"),
+  shareLinkedin: document.getElementById("shareLinkedin"),
+  shareX: document.getElementById("shareX"),
+  shareNativeBtn: document.getElementById("shareNativeBtn"),
+  shareUrlInput: document.getElementById("shareUrlInput"),
+  copyShareUrlBtn: document.getElementById("copyShareUrlBtn"),
   langToggleBtn: document.getElementById("langToggleBtn"),
   tabBtns: document.querySelectorAll(".tab-btn"),
   canvasContainer: document.getElementById("canvasContainer"),
@@ -590,7 +599,7 @@ if (els.soundToggle) {
   });
 }
 
-els.shareBtn.addEventListener("click", async () => {
+function buildShareUrl() {
   const cfg = readConfig();
   const url = new URL(window.location.href);
   url.search = new URLSearchParams({
@@ -601,20 +610,66 @@ els.shareBtn.addEventListener("click", async () => {
     cargo: String(cfg.cargo_ratio),
     load: String(cfg.traffic_load),
   }).toString();
+  return { shareUrl: url.toString(), seed: cfg.seed };
+}
 
-  const shareUrl = url.toString();
+function openShareModal() {
+  const { shareUrl, seed } = buildShareUrl();
+  const text = i18n.t("shareMessage", seed);
   window.history.replaceState({}, "", shareUrl);
 
+  els.shareUrlInput.value = shareUrl;
+  els.shareWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(`${text}\n${shareUrl}`)}`;
+  els.shareTelegram.href = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`;
+  els.shareLinkedin.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
+  els.shareX.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
+
+  if (typeof navigator.share === "function") {
+    els.shareNativeBtn.classList.remove("hidden");
+  } else {
+    els.shareNativeBtn.classList.add("hidden");
+  }
+
+  els.copyShareUrlBtn.textContent = i18n.t("copyLink");
+  els.shareModal.classList.remove("hidden");
+}
+
+function closeShareModal() {
+  els.shareModal.classList.add("hidden");
+}
+
+els.shareBtn.addEventListener("click", openShareModal);
+els.closeShareModalBtn.addEventListener("click", closeShareModal);
+els.shareModal.addEventListener("click", (e) => {
+  if (e.target === els.shareModal) closeShareModal();
+});
+
+els.shareNativeBtn.addEventListener("click", async () => {
+  const { shareUrl, seed } = buildShareUrl();
+  try {
+    await navigator.share({
+      title: "WhichLane",
+      text: i18n.t("shareMessage", seed),
+      url: shareUrl,
+    });
+    closeShareModal();
+  } catch {
+    // User cancelled native share sheet
+  }
+});
+
+els.copyShareUrlBtn.addEventListener("click", async () => {
+  const { shareUrl, seed } = buildShareUrl();
   const copied = await copyTextReliable(shareUrl);
   if (copied) {
-    els.shareBtn.textContent = i18n.t("shareCopiedBtn");
-    els.shareBtn.classList.add("copied");
-    showToast(i18n.t("toastShared", cfg.seed), "success");
+    els.copyShareUrlBtn.textContent = i18n.t("shareCopiedBtn");
+    showToast(i18n.t("toastShared", seed), "success");
     setTimeout(() => {
-      els.shareBtn.textContent = i18n.t("shareChallenge");
-      els.shareBtn.classList.remove("copied");
-    }, 2200);
+      els.copyShareUrlBtn.textContent = i18n.t("copyLink");
+    }, 2000);
   } else {
+    els.shareUrlInput.focus();
+    els.shareUrlInput.select();
     window.prompt(i18n.t("sharePrompt"), shareUrl);
   }
 });
@@ -677,6 +732,10 @@ canvas.addEventListener("click", (e) => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !els.shareModal.classList.contains("hidden")) {
+    closeShareModal();
+    return;
+  }
   if (state.mode !== "game") return;
   if (document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) {
     return;
