@@ -56,6 +56,7 @@ const els = {
   alphaRange: document.getElementById("alphaRange"),
   alphaVal: document.getElementById("alphaVal"),
   occlusionToggle: document.getElementById("occlusionToggle"),
+  soundToggle: document.getElementById("soundToggle"),
   // Benchmark
   benchRuns: document.getElementById("benchRuns"),
   benchBaseSeed: document.getElementById("benchBaseSeed"),
@@ -87,22 +88,16 @@ const state = {
   playbackMaxSec: 60,
   checkSoundPlayed: false,
   passVoicePlayed: false,
-  ambientHonkPlayed: false,
-  speechBubble: null,
   toastTimeout: null,
 };
 
-function triggerComicVoice(kind, laneIndex = -1, fromBooth = false, tone = "warn") {
-  const text = sfx.speakLine(kind);
-  if (text) {
-    state.speechBubble = {
-      text,
-      laneIndex,
-      fromBooth,
-      tone,
-      expiresAt: performance.now() + 2500,
-    };
-  }
+function triggerVoice(kind) {
+  sfx.playVoice(kind, i18n.getLang());
+}
+
+function syncMuteUI(isMuted) {
+  els.muteToggleBtn.textContent = isMuted ? "🔇" : "🔊";
+  if (els.soundToggle) els.soundToggle.checked = !isMuted;
 }
 
 function renderLaneButtons() {
@@ -275,7 +270,7 @@ async function startGameRound(autoRotateSeed = false) {
   state.phase = "approaching";
   state.approachStartTime = performance.now();
   state.approachProgress = 0;
-  state.ambientHonkPlayed = false;
+  sfx.startAmbientHonks();
   els.lockInBtn.classList.remove("hidden");
   updateHud();
 }
@@ -289,7 +284,7 @@ function selectLane(targetIdx) {
   if (targetIdx < 0 || targetIdx >= lanes.length) return;
   if (lanes[targetIdx].is_closed) {
     sfx.playBlocked();
-    triggerComicVoice("license", targetIdx, false, "warn");
+    triggerVoice("license");
     showToast(i18n.t("toastBlocked"));
     return;
   }
@@ -297,7 +292,7 @@ function selectLane(targetIdx) {
 
   if (state.phase === "approaching" && state.zone === "locked") {
     sfx.playBlocked();
-    triggerComicVoice("license", state.playerLane, false, "warn");
+    triggerVoice("license");
     showToast(i18n.t("toastLocked"));
     return;
   }
@@ -313,7 +308,7 @@ function selectLane(targetIdx) {
     state.playerLane = targetIdx;
     state.switchCount += 1;
     sfx.playSwitch(true);
-    triggerComicVoice("license", targetIdx, false, "warn");
+    triggerVoice("license");
     const pen = Number(els.switchPenaltyRange.value).toFixed(1);
     showToast(i18n.t("toastSwitched", targetIdx + 1, pen));
   }
@@ -554,8 +549,21 @@ els.tabBtns.forEach((btn) =>
 
 els.muteToggleBtn.addEventListener("click", () => {
   const muted = sfx.toggleMute();
-  els.muteToggleBtn.textContent = muted ? "🔇" : "🔊";
+  syncMuteUI(muted);
+  if (!muted && (state.phase === "approaching" || state.phase === "playback")) {
+    sfx.startAmbientHonks();
+  }
 });
+
+if (els.soundToggle) {
+  els.soundToggle.addEventListener("change", () => {
+    const muted = sfx.setMuted(!els.soundToggle.checked);
+    syncMuteUI(muted);
+    if (!muted && (state.phase === "approaching" || state.phase === "playback")) {
+      sfx.startAmbientHonks();
+    }
+  });
+}
 
 els.shareBtn.addEventListener("click", async () => {
   const cfg = readConfig();
@@ -666,10 +674,6 @@ function tick(now) {
   if (state.phase === "approaching") {
     const elapsed = now - state.approachStartTime;
     state.approachProgress = Math.min(1, elapsed / state.approachDurationMs);
-    if (!state.ambientHonkPlayed && state.approachProgress > 0.35 && Number(els.trafficLoadRange.value) >= 0.45) {
-      state.ambientHonkPlayed = true;
-      sfx.playHonk("ambient");
-    }
     updateHud();
     if (state.approachProgress >= 1) {
       finishGameRound();
@@ -679,22 +683,22 @@ function tick(now) {
     const frac = Math.min(1, elapsed / PLAYBACK_DURATION_MS);
     state.playbackTimeSec = frac * state.playbackMaxSec;
 
-    // Trigger funny male #2 voice ("יאללה סע אח שלי!") + honk when a check stalls traffic
+    // Trigger Male #2 voice ("יאללה סע אח שלי!" / "Come on buddy, let us move!") when stalled
     if (!state.checkSoundPlayed && state.playerLane >= 0) {
       const pLane = state.evaluation.lanes[state.playerLane];
       if (pLane && pLane.vehicles.some((v) => v.has_extended_check) && frac > 0.22) {
         state.checkSoundPlayed = true;
         sfx.playCheckAlert();
-        triggerComicVoice("yalla", state.playerLane, false, "warn");
+        triggerVoice("yalla");
       }
     }
 
-    // Trigger polite female guard voice ("אדוני, אתה יכול לנסוע!") when your lane clears!
+    // Trigger Female guard voice ("אדוני, אתה יכול לנסוע!" / "Sir, you are clear to go!") when lane clears
     if (!state.passVoicePlayed && state.playerLane >= 0) {
       const pLane = state.evaluation.lanes[state.playerLane];
       if (pLane && state.playbackTimeSec >= pLane.actual_wait_sec * 0.92) {
         state.passVoicePlayed = true;
-        triggerComicVoice("pass", state.playerLane, true, "good");
+        triggerVoice("pass");
       }
     }
 

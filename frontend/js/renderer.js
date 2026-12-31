@@ -188,61 +188,53 @@ export class CheckpointRenderer {
     if (isPlayback) {
       this._drawPlaybackClock(ctx, state.playbackTimeSec);
     }
-
-    // 9. Active Anime Comic Speech Bubble ("מי נתן לך רישיון?!" / "יאללה סע אח שלי!" / "אדוני, אתה יכול לנסוע!")
-    if (state.speechBubble && timestampMs < state.speechBubble.expiresAt) {
-      const bx =
-        state.speechBubble.laneIndex >= 0
-          ? this.roadLeft + state.speechBubble.laneIndex * laneWidth + laneWidth / 2
-          : width / 2;
-      const by = state.speechBubble.fromBooth ? this.boothY + 46 : Math.max(170, playerCarY - 46);
-      this._drawSpeechBubble(ctx, bx, by, state.speechBubble.text, state.speechBubble.tone);
-    }
   }
 
   _drawSunnyScenery(ctx, width, height) {
-    // Sunny Mediterranean countryside shoulders
-    const bg = ctx.createLinearGradient(0, 0, 0, height);
-    bg.addColorStop(0, "#7dd3fc");
-    bg.addColorStop(0.22, "#bef264");
-    bg.addColorStop(0.65, "#d9f99d");
-    bg.addColorStop(1, "#fde68a");
-    ctx.fillStyle = bg;
+    // Cohesive top-down Mediterranean sunlit grass terrain (no sky strip on ground!)
+    ctx.fillStyle = "#7cb342";
     ctx.fillRect(0, 0, width, height);
 
-    // Soft golden hillside patches on left & right shoulders
-    ctx.fillStyle = "#a3e635";
+    // Subtle sunlit grass hills & soft patches on shoulders
+    ctx.fillStyle = "#8bc34a";
     ctx.beginPath();
-    ctx.ellipse(24, 240, 62, 160, 0.1, 0, Math.PI * 2);
-    ctx.ellipse(width - 24, 340, 64, 190, -0.1, 0, Math.PI * 2);
+    ctx.ellipse(22, 140, 52, 130, 0.08, 0, Math.PI * 2);
+    ctx.ellipse(26, 440, 55, 145, -0.08, 0, Math.PI * 2);
+    ctx.ellipse(width - 22, 220, 54, 155, -0.08, 0, Math.PI * 2);
+    ctx.ellipse(width - 26, 500, 52, 120, 0.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Cute anime olive/cypress trees along shoulders
+    // Natural sandy-gravel highway shoulder strips hugging the road edges
+    ctx.fillStyle = "#c8b998";
+    ctx.fillRect(this.roadLeft - 18, 0, 18, height);
+    ctx.fillRect(this.roadRight, 0, 18, height);
+
+    // Cute anime olive/cypress trees along grassy shoulders
     const treePositions = [
-      [34, 165],
-      [28, 310],
-      [38, 465],
-      [width - 34, 190],
-      [width - 28, 360],
-      [width - 36, 510],
+      [30, 155],
+      [26, 310],
+      [34, 465],
+      [width - 30, 185],
+      [width - 26, 360],
+      [width - 34, 510],
     ];
     for (const [tx, ty] of treePositions) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.2)";
       ctx.beginPath();
-      ctx.ellipse(tx + 4, ty + 6, 16, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(tx + 4, ty + 6, 15, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#16a34a";
-      ctx.strokeStyle = "#14532d";
+      ctx.fillStyle = "#2e7d32";
+      ctx.strokeStyle = "#1b5e20";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+      ctx.arc(tx, ty, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#4ade80";
+      ctx.fillStyle = "#66bb6a";
       ctx.beginPath();
-      ctx.arc(tx - 4, ty - 4, 6, 0, Math.PI * 2);
+      ctx.arc(tx - 4, ty - 4, 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -279,37 +271,6 @@ export class CheckpointRenderer {
         y -= 26;
       }
     }
-  }
-
-  _drawSpeechBubble(ctx, cx, cy, text, tone = "warn") {
-    ctx.save();
-    ctx.font = "800 13.5px Rubik, Fredoka, sans-serif";
-    const padX = 16;
-    const tw = Math.min(280, ctx.measureText(text).width + padX * 2);
-    const clampedX = Math.max(tw / 2 + 12, Math.min(this.canvas.width - tw / 2 - 12, cx));
-    const bh = 34;
-
-    ctx.fillStyle = tone === "good" ? "#dcfce7" : "#fef08a";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(clampedX - tw / 2, cy - bh / 2, tw, bh, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    // Little comic pointer triangle
-    ctx.beginPath();
-    ctx.moveTo(clampedX - 7, cy + bh / 2);
-    ctx.lineTo(clampedX, cy + bh / 2 + 9);
-    ctx.lineTo(clampedX + 7, cy + bh / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#0f172a";
-    ctx.textAlign = "center";
-    ctx.fillText(text, clampedX, cy + 5);
-    ctx.restore();
   }
 
   _renderStaticQueues(ctx, state, laneWidth, pulse, isFinished) {
