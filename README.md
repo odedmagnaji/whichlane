@@ -1,6 +1,6 @@
 # WhichLane 🚗🚕🚚🚌
 
-**Live Demo:** https://whichlane-zeta.vercel.app
+**Live Demo:** https://whichlane-game.vercel.app
 
 A deterministic 5-lane checkpoint queue simulator, browser game, and Monte Carlo strategy benchmark.
 
@@ -19,6 +19,9 @@ Inspired by the daily drive home from Ariel University: about 200 meters before 
   2. **Auto-Simulation:** Watch any algorithm run on custom traffic loads, truck/bus ratios, `p_check`, risk aversion `α`, occlusion, and blocked lanes.
   3. **Monte Carlo Benchmark Lab:** Run 100–1,000+ seeded simulations and compare Mean Wait, P95 Wait, Win Rate, and Mean Regret.
 - **Dynamic Lane Count & Barrier Closures:** Choose 2–8 total lanes, explicitly block lanes with barriers (funneling traffic into open lanes), or add a random lane-closure probability.
+- **Approach Zones & Commit Line:** Free positioning during open approach (200m–80m), tight merge with penalty behind queues (80m–30m), and locked behind curbed islands past the 30m Commit Line.
+- **Live 5x Queue-Drain Playback & Neutral Cargo Risk:** Watch all lanes race in 5x fast-forward with animated boom gates, guard booths, `CHECK!` stalls, and neutral commercial cargo / loaded roof-rack vehicles (`3.5×` inspection chance).
+- **Shareable Challenges & Sound:** Copy a direct URL (`?seed=...`) so friends compete on the exact same checkpoint scenario, plus toggleable Web Audio sound effects.
 - **Bilingual UI:** English by default with a one-click `EN / עב` Hebrew toggle (full RTL support).
 
 ## Architecture (v1 MVP)
