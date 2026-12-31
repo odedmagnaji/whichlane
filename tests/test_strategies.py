@@ -81,3 +81,41 @@ def test_benchmark_informed_strategies_beat_random() -> None:
     assert by_name[StrategyName.WEIGHTED_LOAD].mean_wait_sec < by_name[StrategyName.RANDOM].mean_wait_sec
     assert by_name[StrategyName.RISK_AWARE_EV].mean_wait_sec < by_name[StrategyName.RANDOM].mean_wait_sec
     assert by_name[StrategyName.RISK_AWARE_EV].p95_wait_sec < by_name[StrategyName.RANDOM].p95_wait_sec
+
+
+def test_risk_aware_avoids_high_check_cargo_vehicle() -> None:
+    """RiskAwareEV prefers a regular sedan over a cargo-loaded sedan with higher check risk."""
+    cfg = SimulationConfig(
+        seed=9,
+        num_lanes=2,
+        p_check=0.10,
+        cargo_check_multiplier=4.0,
+        alpha=0.75,
+    )
+    cargo_sedan = _v("L0-V0", VehicleCategory.SEDAN, 6.0).model_copy(
+        update={"is_cargo": True}
+    )
+    normal_sedan = _v("L1-V0", VehicleCategory.SEDAN, 6.0)
+
+    lane_cargo = LaneGroundTruth(
+        lane_index=0,
+        mu=1.0,
+        vehicles=[cargo_sedan],
+        actual_wait_sec=45.0,
+        expected_wait_sec=20.0,
+        std_wait_sec=18.0,
+    )
+    lane_normal = LaneGroundTruth(
+        lane_index=1,
+        mu=1.0,
+        vehicles=[normal_sedan],
+        actual_wait_sec=6.0,
+        expected_wait_sec=9.5,
+        std_wait_sec=11.0,
+    )
+    scenario = Scenario(config=cfg, lanes=[lane_cargo, lane_normal])
+    public = build_public_scenario(scenario)
+    decisions = {d.strategy: d for d in evaluate_all_strategies(public, scenario)}
+
+    assert decisions[StrategyName.RISK_AWARE_EV].chosen_lane == 1
+

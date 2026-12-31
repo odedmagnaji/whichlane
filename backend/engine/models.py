@@ -89,6 +89,18 @@ class SimulationConfig(BaseModel):
         le=0.5,
         description="Independent per-vehicle probability of extended inspection.",
     )
+    cargo_ratio: float = Field(
+        default=0.15,
+        ge=0.0,
+        le=0.5,
+        description="Share of sedans/vans carrying commercial cargo or loaded roof-racks (higher check probability).",
+    )
+    cargo_check_multiplier: float = Field(
+        default=3.5,
+        ge=1.0,
+        le=6.0,
+        description="Multiplier applied to p_check for commercial cargo / loaded vehicles (capped at 0.65).",
+    )
     check_delay_mean_sec: float = Field(default=35.0, ge=5.0, le=120.0)
     check_delay_std_sec: float = Field(default=12.0, ge=1.0, le=60.0)
     switch_penalty_sec: float = Field(default=7.0, ge=0.0, le=30.0)
@@ -133,6 +145,10 @@ class Vehicle(BaseModel):
     total_service_sec: float
     length_m: float
     blocks_sight: bool
+    is_cargo: bool = Field(
+        default=False,
+        description="Neutral commercial cargo / loaded roof-rack indicator with elevated inspection chance.",
+    )
 
 
 class PublicVehicle(BaseModel):
@@ -142,6 +158,7 @@ class PublicVehicle(BaseModel):
     category: VehicleCategory
     length_m: float
     blocks_sight: bool
+    is_cargo: bool = False
 
 
 class LaneGroundTruth(BaseModel):

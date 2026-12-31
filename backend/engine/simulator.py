@@ -45,6 +45,7 @@ def build_public_scenario(scenario: Scenario) -> PublicScenario:
                 category=v.category,
                 length_m=v.length_m,
                 blocks_sight=v.blocks_sight,
+                is_cargo=v.is_cargo,
             )
             for v in lane.vehicles[start_visible_idx:]
         ]

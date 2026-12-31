@@ -31,6 +31,8 @@
     </nav>
 
     <div class="topbar-actions">
+      <button id="muteToggleBtn" class="lang-btn" title="Toggle Sound">🔊</button>
+      <button id="shareBtn" class="lang-btn" data-i18n="shareChallenge">Share Challenge</button>
       <button id="langToggleBtn" class="lang-btn" title="Switch Language">עב / EN</button>
     </div>
   </header>
@@ -76,6 +78,7 @@
           <div class="action-buttons">
             <button id="primaryActionBtn" class="btn btn-primary" data-i18n="startRound">Start Round</button>
             <button id="lockInBtn" class="btn btn-amber hidden" data-i18n="lockInNow">Lock In Now</button>
+            <button id="skipPlaybackBtn" class="btn btn-outline hidden" data-i18n="skipPlayback">Skip Playback</button>
             <button id="randomSeedBtn" class="btn btn-outline" data-i18n="newSeed">New Seed</button>
           </div>
         </div>
@@ -207,6 +210,14 @@
 
         <div class="control-group">
           <div class="control-row">
+            <label for="cargoRatioRange" data-i18n="cargoRatioLabel">Cargo / Loaded (3.5× check)</label>
+            <span id="cargoRatioVal" class="val-chip mono">15%</span>
+          </div>
+          <input id="cargoRatioRange" type="range" min="0" max="0.5" step="0.05" value="0.15" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
             <label for="pCheckRange" data-i18n="pCheckLabel">Extended Check (p_check)</label>
             <span id="pCheckVal" class="val-chip mono">8%</span>
           </div>
@@ -243,6 +254,7 @@
           <div class="legend-item"><span class="swatch van"></span><span data-i18n="legVan">Van (~10s)</span></div>
           <div class="legend-item"><span class="swatch truck"></span><span data-i18n="legTruck">Truck (~18s, tall)</span></div>
           <div class="legend-item"><span class="swatch bus"></span><span data-i18n="legBus">Bus (~22s, tall)</span></div>
+          <div class="legend-item legend-wide"><span class="swatch cargo"></span><span data-i18n="legCargo">Cargo / Roof-Rack (3.5× check!)</span></div>
         </div>
       </div>
     </aside>

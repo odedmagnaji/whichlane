@@ -39,24 +39,29 @@ def _sample_heavy_tail_delay(
     return round(min(120.0, max(10.0, delay)), 2)
 
 
+def _effective_check_prob(config: SimulationConfig, is_cargo: bool) -> float:
+    """Return per-vehicle extended inspection probability (elevated for commercial cargo)."""
+    if is_cargo:
+        return min(0.65, config.p_check * config.cargo_check_multiplier)
+    return config.p_check
+
+
 def _compute_analytical_lane_stats(
     vehicles: list[Vehicle],
     mu: float,
     config: SimulationConfig,
 ) -> tuple[float, float]:
     """Compute exact analytical E[T] and StdDev(T) for a lane's vehicle list."""
-    p = config.p_check
     d_mean = config.check_delay_mean_sec
     d_var = config.check_delay_std_sec ** 2
-    # Compound Bernoulli(p) * Delay variance via law of total variance:
-    # Var(I * D) = p * (Var(D) + (1 - p) * E[D]^2)
-    check_mean = p * d_mean
-    check_var = p * (d_var + (1.0 - p) * (d_mean ** 2))
 
     total_mean = 0.0
     total_var = 0.0
     for vehicle in vehicles:
         spec = CATEGORY_SPECS[vehicle.category]
+        p = _effective_check_prob(config, vehicle.is_cargo)
+        check_mean = p * d_mean
+        check_var = p * (d_var + (1.0 - p) * (d_mean ** 2))
         total_mean += spec.mean_service_sec + check_mean
         total_var += (spec.std_service_sec ** 2) + check_var
 
@@ -121,11 +126,16 @@ def generate_scenario(config: SimulationConfig) -> Scenario:
         for v_idx in range(vehicle_count):
             category = _sample_category(rng, config.heavy_vehicle_ratio)
             spec = CATEGORY_SPECS[category]
+            is_cargo = (
+                category in (VehicleCategory.SEDAN, VehicleCategory.VAN)
+                and rng.random() < config.cargo_ratio
+            )
             base_service = round(
                 max(2.0, rng.gauss(spec.mean_service_sec, spec.std_service_sec)),
                 2,
             )
-            has_check = rng.random() < config.p_check
+            eff_p_check = _effective_check_prob(config, is_cargo)
+            has_check = rng.random() < eff_p_check
             extended_delay = (
                 _sample_heavy_tail_delay(
                     rng,
@@ -148,6 +158,7 @@ def generate_scenario(config: SimulationConfig) -> Scenario:
                     total_service_sec=total_service,
                     length_m=spec.length_m,
                     blocks_sight=spec.blocks_sight,
+                    is_cargo=is_cargo,
                 )
             )
 

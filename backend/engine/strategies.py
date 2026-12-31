@@ -20,27 +20,34 @@ def estimate_lane_distribution(
     lane: PublicLaneView,
     config: SimulationConfig,
 ) -> tuple[float, float]:
-    """Estimate (E[T_i], StdDev(T_i)) from visible vehicles, booth speed, and occlusion."""
-    p = config.p_check
+    """Estimate (E[T_i], StdDev(T_i)) from visible vehicles, cargo risk, booth speed, and occlusion."""
     d_mean = config.check_delay_mean_sec
     d_var = config.check_delay_std_sec ** 2
-    check_mean = p * d_mean
-    check_var = p * (d_var + (1.0 - p) * (d_mean ** 2))
 
     total_mean = 0.0
     total_var = 0.0
 
     for vehicle in lane.visible_vehicles:
         spec = CATEGORY_SPECS[vehicle.category]
+        p = (
+            min(0.65, config.p_check * config.cargo_check_multiplier)
+            if vehicle.is_cargo
+            else config.p_check
+        )
+        check_mean = p * d_mean
+        check_var = p * (d_var + (1.0 - p) * (d_mean ** 2))
         total_mean += spec.mean_service_sec + check_mean
         total_var += (spec.std_service_sec ** 2) + check_var
 
     # When a tall vehicle blocks line-of-sight ahead of it, add a conservative
     # prior for potentially hidden vehicles closer to the booth.
     if lane.has_occlusion:
+        p_base = config.p_check
+        base_check_mean = p_base * d_mean
+        base_check_var = p_base * (d_var + (1.0 - p_base) * (d_mean ** 2))
         expected_hidden_cars = max(0.5, config.traffic_load * 2.5)
-        avg_vehicle_mean = 9.5 + check_mean
-        avg_vehicle_var = 25.0 + check_var
+        avg_vehicle_mean = 9.5 + base_check_mean
+        avg_vehicle_var = 25.0 + base_check_var
         total_mean += expected_hidden_cars * avg_vehicle_mean
         total_var += expected_hidden_cars * avg_vehicle_var + (
             0.5 * expected_hidden_cars * (avg_vehicle_mean ** 2)
