@@ -1,7 +1,7 @@
 export const TRANSLATIONS = {
   en: {
-    subtitle: "The Ariel Commuter's Dilemma",
-    routeBanner: "ROUTE: Ariel → Home · 200m to Booths",
+    subtitle: "The Dilemma Before Every Checkpoint",
+    routeBanner: "CHECKPOINT APPROACH · 200m to Booths",
     modeGame: "Play",
     modeAutoSim: "Auto-Sim",
     modeBenchmark: "MC Lab",
@@ -83,8 +83,8 @@ export const TRANSLATIONS = {
     meanWaitChartTitle: "Mean Wait Time (lower is better)",
   },
   he: {
-    subtitle: "הדילמה היומית בדרך מאריאל הביתה",
-    routeBanner: "מסלול: אריאל ← הביתה · 200 מ' לעמדות",
+    subtitle: "הדילמה לפני כל מחסום",
+    routeBanner: "גישה למחסום · 200 מ' לעמדות",
     modeGame: "משחק",
     modeAutoSim: "אוטומטי",
     modeBenchmark: "מעבדת MC",

@@ -7,10 +7,15 @@
 > **A deterministic 5-lane checkpoint queue simulator, browser game, and Monte Carlo strategy benchmark — turning an everyday commute into queueing theory you can play.**
 
 <p align="center">
-  <img src="./assets/screenshot.png" alt="WhichLane Checkpoint Simulator & Game" width="860" />
+  <img src="./assets/demo.gif" alt="WhichLane Live Gameplay Demo" width="860" />
 </p>
 
-*(Gameplay GIF coming as soon as the final screen recording is clipped!)*
+<details>
+<summary>📸 Static Screenshot (Full UI Overview)</summary>
+<p align="center">
+  <img src="./assets/screenshot.png" alt="WhichLane Checkpoint Simulator & Game" width="860" />
+</p>
+</details>
 
 ---
 
