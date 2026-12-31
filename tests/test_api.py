@@ -68,3 +68,18 @@ def test_benchmark_endpoint() -> None:
     data = resp.json()
     assert data["num_runs"] == 25
     assert len(data["results"]) == 5
+
+
+def test_voice_clip_endpoint_serves_mp3() -> None:
+    resp_he = client.get("/api/voice/he/license")
+    assert resp_he.status_code == 200
+    assert resp_he.headers["content-type"].startswith("audio/mpeg")
+    assert len(resp_he.content) > 1000
+
+    resp_en = client.get("/api/voice/en/pass")
+    assert resp_en.status_code == 200
+    assert resp_en.headers["content-type"].startswith("audio/mpeg")
+
+    resp_bad = client.get("/api/voice/fr/unknown")
+    assert resp_bad.status_code == 404
+

@@ -165,7 +165,7 @@ export class SoundFX {
     if (this.muted) return;
     const safeLang = lang === "he" ? "he" : "en";
     const key = `${safeLang}_${kind}`;
-    const url = `/audio/${key}.mp3`;
+    const url = `/api/voice/${safeLang}/${kind}`;
 
     try {
       if (this.activeVoiceAudio) {

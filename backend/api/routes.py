@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import tempfile
+
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from backend.engine import (
@@ -91,3 +95,39 @@ def run_auto_sim(payload: AutoSimRequest) -> AutoSimResponse:
 def run_monte_carlo_benchmark(payload: BenchmarkRequest) -> BenchmarkSummary:
     """Run a seeded Monte Carlo benchmark comparing all strategies."""
     return run_benchmark(payload)
+
+
+_VOICE_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
+    ("he", "license"): ("מי נתן לך רישיון?!", "he-IL-AvriNeural", "+8%", "+2Hz"),
+    ("he", "yalla"): ("יאללה סע אח שלי!", "he-IL-AvriNeural", "+14%", "-18Hz"),
+    ("he", "pass"): ("אדוני, אתה יכול לנסוע!", "he-IL-HilaNeural", "+2%", "+0Hz"),
+    ("en", "license"): ("Who gave you a driver license?!", "en-US-GuyNeural", "+10%", "+0Hz"),
+    ("en", "yalla"): ("Come on buddy, let us move!", "en-US-ChristopherNeural", "+12%", "-6Hz"),
+    ("en", "pass"): ("Sir, you are clear to go!", "en-US-JennyNeural", "+2%", "+0Hz"),
+}
+
+
+@router.get("/voice/{lang}/{kind}")
+async def get_voice_clip(lang: str, kind: str) -> FileResponse:
+    """Serve pre-generated or lazily-cached neural voice MP3 clips."""
+    key = (lang.lower(), kind.lower())
+    if key not in _VOICE_SPECS:
+        raise HTTPException(status_code=404, detail="Unknown voice clip")
+
+    filename = f"{key[0]}_{key[1]}.mp3"
+    local_static = Path(__file__).resolve().parent.parent.parent / "frontend" / "audio" / filename
+    headers = {"Cache-Control": "public, max-age=86400, s-maxage=31536000"}
+    if local_static.exists():
+        return FileResponse(str(local_static), media_type="audio/mpeg", headers=headers)
+
+    cache_dir = Path(tempfile.gettempdir()) / "whichlane_audio"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cached_path = cache_dir / filename
+    if not cached_path.exists():
+        import edge_tts
+
+        text, voice, rate, pitch = _VOICE_SPECS[key]
+        comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
+        await comm.save(str(cached_path))
+
+    return FileResponse(str(cached_path), media_type="audio/mpeg", headers=headers)
