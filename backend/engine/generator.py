@@ -65,17 +65,53 @@ def _compute_analytical_lane_stats(
     return round(expected_wait, 2), round(std_wait, 2)
 
 
+def _select_closed_lanes(rng: random.Random, config: SimulationConfig) -> set[int]:
+    """Deterministically pick which lanes are blocked by barriers (always >= 1 open)."""
+    all_indices = list(range(config.num_lanes))
+    closed: set[int] = set()
+
+    if config.closed_lanes_count > 0:
+        closed.update(rng.sample(all_indices, config.closed_lanes_count))
+
+    if config.random_lane_closure_prob > 0.0:
+        for idx in all_indices:
+            if idx not in closed and len(closed) < config.num_lanes - 1:
+                if rng.random() < config.random_lane_closure_prob:
+                    closed.add(idx)
+
+    return closed
+
+
 def generate_scenario(config: SimulationConfig) -> Scenario:
-    """Generate a fully deterministic 5-lane checkpoint scenario from config.seed."""
+    """Generate a fully deterministic checkpoint scenario from config.seed."""
     rng = random.Random(config.seed)
     lanes: list[LaneGroundTruth] = []
 
+    closed_lanes = _select_closed_lanes(rng, config)
+    open_count = max(1, config.num_lanes - len(closed_lanes))
+    # Traffic funnels into remaining open lanes when barriers close lanes
+    funnel_factor = (config.num_lanes / open_count) ** 0.65
+
     # Scale average queue size smoothly with traffic_load in [0.1, 1.0]
-    mean_queue_len = 1.5 + config.traffic_load * 7.5
+    mean_queue_len = (1.5 + config.traffic_load * 7.5) * funnel_factor
     queue_std = max(1.0, mean_queue_len * 0.35)
 
     for lane_idx in range(config.num_lanes):
         mu = round(rng.uniform(0.85, 1.15), 2)
+        if lane_idx in closed_lanes:
+            lanes.append(
+                LaneGroundTruth(
+                    lane_index=lane_idx,
+                    mu=mu,
+                    is_closed=True,
+                    vehicles=[],
+                    actual_wait_sec=0.0,
+                    expected_wait_sec=0.0,
+                    std_wait_sec=0.0,
+                )
+            )
+            continue
+
         raw_count = round(rng.gauss(mean_queue_len, queue_std))
         vehicle_count = max(1, min(14, raw_count))
 

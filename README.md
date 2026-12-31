@@ -11,6 +11,14 @@ Inspired by the daily drive home from Ariel University: about 200 meters before 
 
 **WhichLane** turns this everyday queueing dilemma into a clean, reproducible algorithmic playground and browser game.
 
+## Features (v1 MVP)
+- **3 Interactive Modes:**
+  1. **Human vs. Bots:** Steer with keys `1–8`, arrow keys, or clicking lanes; switch lanes mid-approach with a merge penalty (`switch_penalty_sec`), then compare your wait, Switch Regret, and Oracle Regret against all 5 strategies on the same `seed`.
+  2. **Auto-Simulation:** Watch any algorithm run on custom traffic loads, truck/bus ratios, `p_check`, risk aversion `α`, occlusion, and blocked lanes.
+  3. **Monte Carlo Benchmark Lab:** Run 100–1,000+ seeded simulations and compare Mean Wait, P95 Wait, Win Rate, and Mean Regret.
+- **Dynamic Lane Count & Barrier Closures:** Choose 2–8 total lanes, explicitly block lanes with barriers (funneling traffic into open lanes), or add a random lane-closure probability.
+- **Bilingual UI:** English by default with a one-click `EN / עב` Hebrew toggle (full RTL support).
+
 ## Architecture (v1 MVP)
 - **Backend:** Python (`FastAPI`, `Uvicorn`, `Pydantic`, `pytest`)
 - **Core Engine (`backend/engine/`):** Pure, deterministic, seeded simulation engine decoupled from HTTP and UI layers (designed to support future WebSocket multiplayer on the same `seed`).

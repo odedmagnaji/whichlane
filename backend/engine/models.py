@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class VehicleCategory(str, Enum):
@@ -102,6 +102,24 @@ class SimulationConfig(BaseModel):
         default=False,
         description="When true, trucks and buses hide vehicles queued ahead of them.",
     )
+    closed_lanes_count: int = Field(
+        default=0,
+        ge=0,
+        le=6,
+        description="Number of lanes explicitly blocked by barriers (must leave at least 1 open).",
+    )
+    random_lane_closure_prob: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=0.5,
+        description="Optional per-lane probability of an unexpected barrier closure.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_open_lanes(self) -> "SimulationConfig":
+        if self.closed_lanes_count >= self.num_lanes:
+            raise ValueError("closed_lanes_count must be strictly less than num_lanes.")
+        return self
 
 
 class Vehicle(BaseModel):
@@ -131,6 +149,10 @@ class LaneGroundTruth(BaseModel):
 
     lane_index: int
     mu: float = Field(description="Booth service speed multiplier (higher is faster).")
+    is_closed: bool = Field(
+        default=False,
+        description="True when the lane is blocked by a barrier.",
+    )
     vehicles: list[Vehicle] = Field(
         description="Ordered from booth (index 0) to back of queue (index -1)."
     )
@@ -151,6 +173,7 @@ class PublicLaneView(BaseModel):
 
     lane_index: int
     mu: float
+    is_closed: bool = False
     visible_vehicles: list[PublicVehicle]
     has_occlusion: bool = Field(
         default=False,

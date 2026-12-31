@@ -56,46 +56,67 @@ def _score_lanes(
     public_scenario: PublicScenario,
     full_scenario: Scenario | None = None,
 ) -> tuple[int, list[float]]:
-    """Return (chosen_lane_index, per_lane_scores) for a given strategy."""
+    """Return (chosen_lane_index, per_lane_scores) for a given strategy.
+
+    Closed lanes are ineligible and receive a sentinel score of -1.0.
+    """
     lanes = public_scenario.lanes
     config = public_scenario.config
+    open_indices = [i for i, lane in enumerate(lanes) if not lane.is_closed]
+    if not open_indices:
+        raise ValueError("Scenario must have at least one open lane.")
 
     if strategy == StrategyName.RANDOM:
         # Isolated deterministic RNG derived from scenario seed
         rng = random.Random(config.seed + 9973)
-        chosen = rng.randrange(len(lanes))
-        scores = [1.0 if i == chosen else 0.0 for i in range(len(lanes))]
+        chosen = rng.choice(open_indices)
+        scores = [
+            -1.0 if lanes[i].is_closed else (1.0 if i == chosen else 0.0)
+            for i in range(len(lanes))
+        ]
         return chosen, scores
 
     if strategy == StrategyName.GREEDY_COUNT:
-        scores = [float(len(lane.visible_vehicles)) for lane in lanes]
-        chosen = min(range(len(lanes)), key=lambda i: (scores[i], i))
+        scores = [
+            -1.0 if lane.is_closed else float(len(lane.visible_vehicles))
+            for lane in lanes
+        ]
+        chosen = min(open_indices, key=lambda i: (scores[i], i))
         return chosen, scores
 
     if strategy == StrategyName.WEIGHTED_LOAD:
         scores = []
         for lane in lanes:
+            if lane.is_closed:
+                scores.append(-1.0)
+                continue
             raw_load = sum(
                 CATEGORY_SPECS[v.category].mean_service_sec
                 for v in lane.visible_vehicles
             )
             scores.append(round(raw_load / lane.mu, 2))
-        chosen = min(range(len(lanes)), key=lambda i: (scores[i], i))
+        chosen = min(open_indices, key=lambda i: (scores[i], i))
         return chosen, scores
 
     if strategy == StrategyName.RISK_AWARE_EV:
         scores = []
         for lane in lanes:
+            if lane.is_closed:
+                scores.append(-1.0)
+                continue
             expected_t, std_t = estimate_lane_distribution(lane, config)
             scores.append(round(expected_t + config.alpha * std_t, 2))
-        chosen = min(range(len(lanes)), key=lambda i: (scores[i], i))
+        chosen = min(open_indices, key=lambda i: (scores[i], i))
         return chosen, scores
 
     if strategy == StrategyName.ORACLE:
         if full_scenario is None:
             raise ValueError("Oracle strategy requires full ground-truth scenario.")
-        scores = [lane.actual_wait_sec for lane in full_scenario.lanes]
-        chosen = min(range(len(scores)), key=lambda i: (scores[i], i))
+        scores = [
+            -1.0 if lane.is_closed else lane.actual_wait_sec
+            for lane in full_scenario.lanes
+        ]
+        chosen = min(open_indices, key=lambda i: (scores[i], i))
         return chosen, scores
 
     raise ValueError(f"Unsupported strategy: {strategy}")
@@ -108,7 +129,9 @@ def choose_lane_for_strategy(
 ) -> StrategyDecision:
     """Run a single strategy and compute its actual wait and regret vs Oracle."""
     chosen_lane, scores = _score_lanes(strategy, public_scenario, full_scenario)
-    oracle_wait = min(lane.actual_wait_sec for lane in full_scenario.lanes)
+    oracle_wait = min(
+        lane.actual_wait_sec for lane in full_scenario.lanes if not lane.is_closed
+    )
     actual_wait = full_scenario.lanes[chosen_lane].actual_wait_sec
     regret = round(actual_wait - oracle_wait, 2)
 

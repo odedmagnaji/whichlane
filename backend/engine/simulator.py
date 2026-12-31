@@ -53,8 +53,9 @@ def build_public_scenario(scenario: Scenario) -> PublicScenario:
             PublicLaneView(
                 lane_index=lane.lane_index,
                 mu=lane.mu,
-                visible_vehicles=visible,
-                has_occlusion=has_occlusion,
+                is_closed=lane.is_closed,
+                visible_vehicles=[] if lane.is_closed else visible,
+                has_occlusion=False if lane.is_closed else has_occlusion,
             )
         )
 
@@ -75,6 +76,10 @@ def evaluate_round(
         raise ValueError(
             f"final_lane must be in [0, {num_lanes - 1}], got {player_action.final_lane}"
         )
+    if scenario.lanes[player_action.initial_lane].is_closed:
+        raise ValueError(f"initial_lane {player_action.initial_lane} is closed.")
+    if scenario.lanes[player_action.final_lane].is_closed:
+        raise ValueError(f"final_lane {player_action.final_lane} is closed.")
 
     effective_switches = player_action.switch_count
     if player_action.final_lane != player_action.initial_lane and effective_switches == 0:

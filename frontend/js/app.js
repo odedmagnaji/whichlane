@@ -1,0 +1,499 @@
+import { api } from "./api.js";
+import { createI18n } from "./i18n.js";
+import { CheckpointRenderer } from "./renderer.js";
+
+const i18n = createI18n("en");
+
+// DOM references
+const canvas = document.getElementById("gameCanvas");
+const renderer = new CheckpointRenderer(canvas, i18n);
+
+const els = {
+  langToggleBtn: document.getElementById("langToggleBtn"),
+  tabBtns: document.querySelectorAll(".tab-btn"),
+  canvasContainer: document.getElementById("canvasContainer"),
+  benchmarkContainer: document.getElementById("benchmarkContainer"),
+  resultsCard: document.getElementById("resultsCard"),
+  resultsTitle: document.getElementById("resultsTitle"),
+  resultsBadge: document.getElementById("resultsBadge"),
+  resultsKpis: document.getElementById("resultsKpis"),
+  resultsTableBody: document.getElementById("resultsTableBody"),
+  autoSimStrategyGroup: document.getElementById("autoSimStrategyGroup"),
+  autoStrategySelect: document.getElementById("autoStrategySelect"),
+  controlsHint: document.getElementById("controlsHint"),
+  primaryActionBtn: document.getElementById("primaryActionBtn"),
+  lockInBtn: document.getElementById("lockInBtn"),
+  randomSeedBtn: document.getElementById("randomSeedBtn"),
+  toastBanner: document.getElementById("toastBanner"),
+  hudSeed: document.getElementById("hudSeed"),
+  hudDistance: document.getElementById("hudDistance"),
+  hudLane: document.getElementById("hudLane"),
+  hudSwitches: document.getElementById("hudSwitches"),
+  // Settings inputs
+  seedInput: document.getElementById("seedInput"),
+  numLanesRange: document.getElementById("numLanesRange"),
+  numLanesVal: document.getElementById("numLanesVal"),
+  closedLanesRange: document.getElementById("closedLanesRange"),
+  closedLanesVal: document.getElementById("closedLanesVal"),
+  randomClosureRange: document.getElementById("randomClosureRange"),
+  randomClosureVal: document.getElementById("randomClosureVal"),
+  trafficLoadRange: document.getElementById("trafficLoadRange"),
+  trafficLoadVal: document.getElementById("trafficLoadVal"),
+  heavyRatioRange: document.getElementById("heavyRatioRange"),
+  heavyRatioVal: document.getElementById("heavyRatioVal"),
+  pCheckRange: document.getElementById("pCheckRange"),
+  pCheckVal: document.getElementById("pCheckVal"),
+  switchPenaltyRange: document.getElementById("switchPenaltyRange"),
+  switchPenaltyVal: document.getElementById("switchPenaltyVal"),
+  alphaRange: document.getElementById("alphaRange"),
+  alphaVal: document.getElementById("alphaVal"),
+  occlusionToggle: document.getElementById("occlusionToggle"),
+  // Benchmark
+  benchRuns: document.getElementById("benchRuns"),
+  benchBaseSeed: document.getElementById("benchBaseSeed"),
+  runBenchBtn: document.getElementById("runBenchBtn"),
+  benchResultsArea: document.getElementById("benchResultsArea"),
+};
+
+const state = {
+  mode: "game", // "game" | "autosim" | "benchmark"
+  phase: "idle", // "idle" | "approaching" | "finished"
+  publicScenario: null,
+  evaluation: null,
+  initialLane: -1,
+  playerLane: -1,
+  switchCount: 0,
+  approachProgress: 0, // 0..1
+  playerVisualX: null,
+  approachStartTime: 0,
+  approachDurationMs: 6500,
+  toastTimeout: null,
+};
+
+function readConfig() {
+  const numLanes = Number(els.numLanesRange.value);
+  const closedLanes = Math.min(Number(els.closedLanesRange.value), numLanes - 1);
+  return {
+    seed: Math.max(1, Number(els.seedInput.value) || 42),
+    num_lanes: numLanes,
+    approach_distance_m: 200.0,
+    traffic_load: Number(els.trafficLoadRange.value),
+    heavy_vehicle_ratio: Number(els.heavyRatioRange.value),
+    p_check: Number(els.pCheckRange.value),
+    switch_penalty_sec: Number(els.switchPenaltyRange.value),
+    alpha: Number(els.alphaRange.value),
+    occlusion_enabled: Boolean(els.occlusionToggle.checked),
+    closed_lanes_count: closedLanes,
+    random_lane_closure_prob: Number(els.randomClosureRange.value),
+  };
+}
+
+function showToast(msg) {
+  els.toastBanner.textContent = msg;
+  els.toastBanner.classList.remove("hidden");
+  clearTimeout(state.toastTimeout);
+  state.toastTimeout = setTimeout(() => {
+    els.toastBanner.classList.add("hidden");
+  }, 2400);
+}
+
+function syncSliderLabels() {
+  const numLanes = Number(els.numLanesRange.value);
+  els.numLanesVal.textContent = String(numLanes);
+
+  // Ensure closed_lanes_count slider max is always numLanes - 1
+  els.closedLanesRange.max = String(Math.max(0, numLanes - 1));
+  if (Number(els.closedLanesRange.value) >= numLanes) {
+    els.closedLanesRange.value = String(numLanes - 1);
+  }
+  els.closedLanesVal.textContent = els.closedLanesRange.value;
+  els.randomClosureVal.textContent = `${Math.round(Number(els.randomClosureRange.value) * 100)}%`;
+  els.trafficLoadVal.textContent = `${Math.round(Number(els.trafficLoadRange.value) * 100)}%`;
+  els.heavyRatioVal.textContent = `${Math.round(Number(els.heavyRatioRange.value) * 100)}%`;
+  els.pCheckVal.textContent = `${Math.round(Number(els.pCheckRange.value) * 100)}%`;
+  els.switchPenaltyVal.textContent = `${Number(els.switchPenaltyRange.value).toFixed(1)}s`;
+  els.alphaVal.textContent = Number(els.alphaRange.value).toFixed(2);
+}
+
+function updateHud() {
+  const cfg = readConfig();
+  els.hudSeed.textContent = `#${cfg.seed}`;
+  const remainingM = Math.max(0, Math.round((1 - state.approachProgress) * cfg.approach_distance_m));
+  els.hudDistance.textContent = `${remainingM}m`;
+  els.hudLane.textContent = state.playerLane >= 0 ? `L${state.playerLane + 1}` : "—";
+  els.hudSwitches.textContent = String(state.switchCount);
+}
+
+function firstOpenLane(scenario) {
+  const open = scenario.lanes.find((l) => !l.is_closed);
+  return open ? open.lane_index : 0;
+}
+
+async function loadPreviewScenario() {
+  const cfg = readConfig();
+  const pub = await api.fetchScenario(cfg);
+  state.publicScenario = pub;
+  state.evaluation = null;
+  state.phase = "idle";
+  state.approachProgress = 0;
+  state.switchCount = 0;
+  state.playerLane = firstOpenLane(pub);
+  state.initialLane = state.playerLane;
+  state.playerVisualX = null;
+  els.resultsCard.classList.add("hidden");
+  els.lockInBtn.classList.add("hidden");
+  updatePrimaryButtonText();
+  updateHud();
+}
+
+function updatePrimaryButtonText() {
+  if (state.mode === "autosim") {
+    els.primaryActionBtn.textContent = i18n.t("runAutoSim");
+  } else if (state.phase === "finished") {
+    els.primaryActionBtn.textContent = i18n.t("playAgain");
+  } else {
+    els.primaryActionBtn.textContent = i18n.t("startRound");
+  }
+  els.controlsHint.textContent =
+    state.mode === "autosim" ? i18n.t("controlsHintAuto") : i18n.t("controlsHint");
+}
+
+async function startGameRound() {
+  await loadPreviewScenario();
+  state.phase = "approaching";
+  state.approachStartTime = performance.now();
+  state.approachProgress = 0;
+  els.lockInBtn.classList.remove("hidden");
+  updateHud();
+}
+
+function selectLane(targetIdx) {
+  if (!state.publicScenario) return;
+  if (state.mode !== "game") return;
+  if (state.phase === "finished") return;
+
+  const lanes = state.publicScenario.lanes;
+  if (targetIdx < 0 || targetIdx >= lanes.length) return;
+  if (lanes[targetIdx].is_closed) {
+    showToast(i18n.t("toastBlocked"));
+    return;
+  }
+  if (targetIdx === state.playerLane) return;
+
+  if (state.phase === "idle") {
+    state.playerLane = targetIdx;
+    state.initialLane = targetIdx;
+  } else if (state.phase === "approaching") {
+    state.playerLane = targetIdx;
+    state.switchCount += 1;
+    const pen = Number(els.switchPenaltyRange.value).toFixed(1);
+    showToast(i18n.t("toastSwitched", targetIdx + 1, pen));
+  }
+  updateHud();
+}
+
+async function finishGameRound() {
+  if (state.phase !== "approaching") return;
+  state.phase = "finished";
+  state.approachProgress = 1;
+  els.lockInBtn.classList.add("hidden");
+  updateHud();
+
+  const cfg = readConfig();
+  const action = {
+    initial_lane: state.initialLane,
+    final_lane: state.playerLane,
+    switch_count: state.switchCount,
+  };
+  const ev = await api.evaluateRound(cfg, action);
+  state.evaluation = ev;
+  renderRoundResults(ev, false);
+  updatePrimaryButtonText();
+}
+
+async function startAutoSim() {
+  const cfg = readConfig();
+  const strategy = els.autoStrategySelect.value;
+  els.primaryActionBtn.disabled = true;
+  try {
+    const res = await api.runAutoSim(cfg, strategy);
+    state.publicScenario = res.public_scenario;
+    state.evaluation = res.evaluation;
+    state.playerLane = res.evaluation.player_final_lane;
+    state.initialLane = state.playerLane;
+    state.switchCount = 0;
+    state.approachProgress = 1;
+    state.phase = "finished";
+    updateHud();
+    renderRoundResults(res.evaluation, true, strategy);
+  } finally {
+    els.primaryActionBtn.disabled = false;
+  }
+}
+
+function renderRoundResults(ev, isAutoSim, autoStrategyName = "") {
+  els.resultsCard.classList.remove("hidden");
+  els.resultsTitle.textContent = isAutoSim
+    ? `${i18n.t("autoSimResults")} (${autoStrategyName})`
+    : i18n.t("roundResults");
+
+  if (ev.player_regret_vs_oracle_sec <= 0.01) {
+    els.resultsBadge.textContent = i18n.t("badgeOptimal");
+    els.resultsBadge.className = "badge badge-good";
+  } else if (ev.player_regret_vs_oracle_sec <= 8.0) {
+    els.resultsBadge.textContent = i18n.t("badgeGreat");
+    els.resultsBadge.className = "badge badge-good";
+  } else {
+    els.resultsBadge.textContent = i18n.t("badgeTough");
+    els.resultsBadge.className = "badge badge-warn";
+  }
+
+  const sr = ev.switch_regret_sec;
+  const srSign = sr > 0 ? "+" : "";
+  const srClass = sr < 0 ? "kpi-good" : sr > 0 ? "kpi-bad" : "kpi-neutral";
+
+  els.resultsKpis.innerHTML = `
+    <div class="kpi-box">
+      <div class="kpi-title">${i18n.t("kpiYourWait")}</div>
+      <div class="kpi-value kpi-neutral">${ev.player_wait_sec.toFixed(1)}s</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-title">${i18n.t("kpiSwitchRegret")}</div>
+      <div class="kpi-value ${srClass}">${srSign}${sr.toFixed(1)}s</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-title">${i18n.t("kpiOracleRegret")}</div>
+      <div class="kpi-value ${ev.player_regret_vs_oracle_sec === 0 ? "kpi-good" : "kpi-bad"}">+${ev.player_regret_vs_oracle_sec.toFixed(1)}s</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-title">${i18n.t("kpiOracleBest")}</div>
+      <div class="kpi-value kpi-good">L${ev.oracle_lane + 1} (${ev.oracle_wait_sec.toFixed(1)}s)</div>
+    </div>
+  `;
+
+  const rows = [];
+  if (!isAutoSim) {
+    rows.push({
+      name: i18n.t("youLabel"),
+      lane: ev.player_final_lane + 1,
+      wait: ev.player_wait_sec,
+      regret: ev.player_regret_vs_oracle_sec,
+      cls: "highlight-player",
+    });
+  }
+  for (const s of ev.strategies) {
+    rows.push({
+      name: s.strategy,
+      lane: s.chosen_lane + 1,
+      wait: s.actual_wait_sec,
+      regret: s.regret_vs_oracle_sec,
+      cls: s.strategy === "Oracle" ? "highlight-oracle" : "",
+    });
+  }
+  rows.sort((a, b) => a.wait - b.wait);
+
+  els.resultsTableBody.innerHTML = rows
+    .map(
+      (r) => `
+      <tr class="${r.cls}">
+        <td>${r.name}</td>
+        <td>L${r.lane}</td>
+        <td>${r.wait.toFixed(1)}s</td>
+        <td>+${r.regret.toFixed(1)}s</td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+async function handleRunBenchmark() {
+  const cfg = readConfig();
+  const numRuns = Number(els.benchRuns.value);
+  const baseSeed = Number(els.benchBaseSeed.value) || 1000;
+  els.runBenchBtn.disabled = true;
+  els.runBenchBtn.textContent = i18n.t("runningBenchmark");
+
+  try {
+    const summary = await api.runBenchmark(cfg, numRuns, baseSeed);
+    renderBenchmarkResults(summary);
+  } finally {
+    els.runBenchBtn.disabled = false;
+    els.runBenchBtn.textContent = i18n.t("runBenchmark");
+  }
+}
+
+function renderBenchmarkResults(summary) {
+  const maxWait = Math.max(...summary.results.map((r) => r.mean_wait_sec), 1);
+
+  const barsHtml = summary.results
+    .map((r) => {
+      const pct = Math.round((r.mean_wait_sec / maxWait) * 100);
+      const cls = r.strategy === "Oracle" ? "bar-fill oracle" : "bar-fill";
+      return `
+        <div class="bar-row">
+          <strong>${r.strategy}</strong>
+          <div class="bar-track"><div class="${cls}" style="width:${pct}%"></div></div>
+          <span>${r.mean_wait_sec.toFixed(1)}s</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  const tableRows = summary.results
+    .map(
+      (r) => `
+      <tr class="${r.strategy === "Oracle" ? "highlight-oracle" : ""}">
+        <td><strong>${r.strategy}</strong></td>
+        <td>${r.mean_wait_sec.toFixed(2)}s</td>
+        <td>${r.p95_wait_sec.toFixed(2)}s</td>
+        <td>${(r.win_rate * 100).toFixed(1)}%</td>
+        <td>+${r.mean_regret_sec.toFixed(2)}s</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  els.benchResultsArea.innerHTML = `
+    <h4 style="margin:0 0 10px">${i18n.t("meanWaitChartTitle")} (${summary.num_runs} runs)</h4>
+    <div class="bench-bars">${barsHtml}</div>
+    <div class="table-scroll">
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>${i18n.t("colStrategy")}</th>
+            <th>${i18n.t("colMeanWait")}</th>
+            <th>${i18n.t("colP95")}</th>
+            <th>${i18n.t("colWinRate")}</th>
+            <th>${i18n.t("colMeanRegret")}</th>
+          </tr>
+        </thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function switchMode(newMode) {
+  state.mode = newMode;
+  els.tabBtns.forEach((btn) =>
+    btn.classList.toggle("active", btn.dataset.mode === newMode)
+  );
+
+  const isBench = newMode === "benchmark";
+  els.canvasContainer.classList.toggle("hidden", isBench);
+  els.benchmarkContainer.classList.toggle("hidden", !isBench);
+  els.autoSimStrategyGroup.classList.toggle("hidden", newMode !== "autosim");
+  els.resultsCard.classList.add("hidden");
+  els.lockInBtn.classList.add("hidden");
+
+  if (!isBench) {
+    loadPreviewScenario();
+  }
+  updatePrimaryButtonText();
+}
+
+// Event Listeners
+els.tabBtns.forEach((btn) =>
+  btn.addEventListener("click", () => switchMode(btn.dataset.mode))
+);
+
+els.langToggleBtn.addEventListener("click", () => {
+  i18n.toggle();
+  i18n.applyToDom();
+  updatePrimaryButtonText();
+  if (state.evaluation) {
+    renderRoundResults(
+      state.evaluation,
+      state.mode === "autosim",
+      els.autoStrategySelect.value
+    );
+  }
+});
+
+els.primaryActionBtn.addEventListener("click", () => {
+  if (state.mode === "autosim") {
+    startAutoSim();
+  } else {
+    startGameRound();
+  }
+});
+
+els.lockInBtn.addEventListener("click", () => finishGameRound());
+
+els.randomSeedBtn.addEventListener("click", () => {
+  els.seedInput.value = String(Math.floor(Math.random() * 90000) + 1000);
+  loadPreviewScenario();
+});
+
+els.runBenchBtn.addEventListener("click", handleRunBenchmark);
+
+[
+  els.seedInput,
+  els.numLanesRange,
+  els.closedLanesRange,
+  els.randomClosureRange,
+  els.trafficLoadRange,
+  els.heavyRatioRange,
+  els.pCheckRange,
+  els.switchPenaltyRange,
+  els.alphaRange,
+  els.occlusionToggle,
+].forEach((input) => {
+  input.addEventListener("input", () => {
+    syncSliderLabels();
+    if (state.mode !== "benchmark" && state.phase !== "approaching") {
+      loadPreviewScenario();
+    }
+  });
+});
+
+canvas.addEventListener("click", (e) => {
+  if (!state.publicScenario) return;
+  const idx = renderer.laneIndexFromClientX(e.clientX, state.publicScenario.lanes.length);
+  if (idx >= 0) selectLane(idx);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (state.mode !== "game") return;
+  if (document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) {
+    return;
+  }
+
+  if (e.key >= "1" && e.key <= "8") {
+    selectLane(Number(e.key) - 1);
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    selectLane(state.playerLane - 1);
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault();
+    selectLane(state.playerLane + 1);
+  } else if (e.key === " " || e.key === "Enter") {
+    if (state.phase === "approaching") {
+      e.preventDefault();
+      finishGameRound();
+    } else {
+      e.preventDefault();
+      startGameRound();
+    }
+  }
+});
+
+// Animation loop
+function tick(now) {
+  if (state.phase === "approaching") {
+    const elapsed = now - state.approachStartTime;
+    state.approachProgress = Math.min(1, elapsed / state.approachDurationMs);
+    updateHud();
+    if (state.approachProgress >= 1) {
+      finishGameRound();
+    }
+  }
+  renderer.render(state, now);
+  requestAnimationFrame(tick);
+}
+
+// Init
+syncSliderLabels();
+i18n.applyToDom();
+loadPreviewScenario();
+requestAnimationFrame(tick);

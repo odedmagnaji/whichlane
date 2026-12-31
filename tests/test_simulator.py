@@ -121,3 +121,38 @@ def test_invalid_lane_index_raises_value_error() -> None:
     scenario = generate_scenario(SimulationConfig(seed=42, num_lanes=5))
     with pytest.raises(ValueError):
         evaluate_round(scenario, PlayerAction(initial_lane=0, final_lane=5))
+
+
+def test_closed_lanes_are_blocked_and_strategies_avoid_them() -> None:
+    cfg = SimulationConfig(seed=99, num_lanes=5, closed_lanes_count=2)
+    scenario = generate_scenario(cfg)
+    closed = [l for l in scenario.lanes if l.is_closed]
+    open_lanes = [l for l in scenario.lanes if not l.is_closed]
+
+    assert len(closed) == 2
+    assert len(open_lanes) == 3
+    assert all(len(l.vehicles) == 0 for l in closed)
+
+    # Picking a closed lane raises ValueError
+    with pytest.raises(ValueError):
+        evaluate_round(
+            scenario,
+            PlayerAction(initial_lane=open_lanes[0].lane_index, final_lane=closed[0].lane_index),
+        )
+
+    # Picking an open lane evaluates cleanly and no bot picks a closed lane
+    ev = evaluate_round(
+        scenario,
+        PlayerAction(initial_lane=open_lanes[0].lane_index, final_lane=open_lanes[0].lane_index),
+    )
+    closed_indices = {l.lane_index for l in closed}
+    for strat in ev.strategies:
+        assert strat.chosen_lane not in closed_indices
+
+
+def test_random_lane_closure_always_leaves_at_least_one_open_lane() -> None:
+    cfg = SimulationConfig(seed=7, num_lanes=3, random_lane_closure_prob=0.5)
+    scenario = generate_scenario(cfg)
+    open_lanes = [l for l in scenario.lanes if not l.is_closed]
+    assert len(open_lanes) >= 1
+

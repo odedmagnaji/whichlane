@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhichLane — 5-Lane Checkpoint Queue Simulator & Game</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">WL</div>
+      <div>
+        <h1 class="brand-title">WhichLane</h1>
+        <p class="brand-sub" data-i18n="subtitle">Checkpoint Queue Simulator &amp; Strategy Game</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist">
+      <button class="tab-btn active" data-mode="game" data-i18n="modeGame">Human vs. Bots</button>
+      <button class="tab-btn" data-mode="autosim" data-i18n="modeAutoSim">Auto-Simulation</button>
+      <button class="tab-btn" data-mode="benchmark" data-i18n="modeBenchmark">Benchmark Lab</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="langToggleBtn" class="pill-btn" title="Switch Language">עב / EN</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left / Main Visual Stage -->
+    <section class="stage-panel">
+      <!-- Game & Auto-Sim Canvas Area -->
+      <div id="canvasContainer" class="canvas-wrapper">
+        <div class="hud-bar">
+          <div class="hud-pill">
+            <span class="hud-label" data-i18n="seedLabel">Seed</span>
+            <strong id="hudSeed">#42</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label" data-i18n="distanceLabel">Distance</span>
+            <strong id="hudDistance">200m</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label" data-i18n="laneLabel">Your Lane</span>
+            <strong id="hudLane">—</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label" data-i18n="switchesLabel">Switches</span>
+            <strong id="hudSwitches">0</strong>
+          </div>
+        </div>
+
+        <canvas id="gameCanvas" width="840" height="580"></canvas>
+
+        <div id="toastBanner" class="toast hidden"></div>
+
+        <div class="canvas-footer">
+          <div class="controls-hint" id="controlsHint" data-i18n="controlsHint">
+            Keys 1–8, ← / → arrows, or click any open lane to steer &amp; switch
+          </div>
+          <div class="action-buttons">
+            <button id="primaryActionBtn" class="btn btn-primary" data-i18n="startRound">Start Round</button>
+            <button id="lockInBtn" class="btn btn-secondary hidden" data-i18n="lockInNow">Lock In Now</button>
+            <button id="randomSeedBtn" class="btn btn-ghost" data-i18n="newSeed">New Seed</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Benchmark Lab View (hidden unless mode === benchmark) -->
+      <div id="benchmarkContainer" class="benchmark-wrapper hidden">
+        <div class="bench-header">
+          <div>
+            <h2 data-i18n="benchTitle">Monte Carlo Benchmark Lab</h2>
+            <p class="muted" data-i18n="benchDesc">
+              Compare all 5 strategies across hundreds of deterministic seeded scenarios.
+            </p>
+          </div>
+          <div class="bench-controls">
+            <label class="inline-field">
+              <span data-i18n="runsLabel">Runs</span>
+              <select id="benchRuns">
+                <option value="100">100</option>
+                <option value="300">300</option>
+                <option value="500" selected>500</option>
+                <option value="1000">1000</option>
+              </select>
+            </label>
+            <label class="inline-field">
+              <span data-i18n="baseSeedLabel">Base Seed</span>
+              <input id="benchBaseSeed" type="number" value="1000" min="1" max="999999" />
+            </label>
+            <button id="runBenchBtn" class="btn btn-primary" data-i18n="runBenchmark">Run Benchmark</button>
+          </div>
+        </div>
+
+        <div id="benchResultsArea" class="bench-results">
+          <div class="empty-state" data-i18n="benchEmpty">
+            Click "Run Benchmark" to simulate strategies and inspect Mean Wait, P95, Win Rate, and Regret.
+          </div>
+        </div>
+      </div>
+
+      <!-- Post-Round Results Card -->
+      <div id="resultsCard" class="results-card hidden">
+        <div class="results-header">
+          <h3 id="resultsTitle" data-i18n="roundResults">Round Results</h3>
+          <span id="resultsBadge" class="badge"></span>
+        </div>
+        <div class="kpi-grid" id="resultsKpis"></div>
+        <div class="table-scroll">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th data-i18n="colStrategy">Player / Strategy</th>
+                <th data-i18n="colLane">Lane</th>
+                <th data-i18n="colWait">Total Wait</th>
+                <th data-i18n="colRegret">Regret vs. Oracle</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Settings Sidebar -->
+    <aside class="sidebar">
+      <div class="card">
+        <h3 data-i18n="scenarioSettings">Scenario Settings</h3>
+
+        <!-- Auto-sim Strategy Selector -->
+        <div id="autoSimStrategyGroup" class="control-group hidden">
+          <label for="autoStrategySelect" data-i18n="strategyLabel">Algorithm</label>
+          <select id="autoStrategySelect">
+            <option value="RiskAwareEV" selected>RiskAwareEV (E[T] + α·σ)</option>
+            <option value="WeightedLoad">WeightedLoad</option>
+            <option value="GreedyCount">GreedyCount</option>
+            <option value="Random">Random</option>
+            <option value="Oracle">Oracle (Omniscient)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="seedInput" data-i18n="seedLabel">Seed</label>
+            <input id="seedInput" type="number" value="42" min="1" max="999999" class="seed-input" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="numLanesRange" data-i18n="numLanesLabel">Total Lanes</label>
+            <span id="numLanesVal" class="val-pill">5</span>
+          </div>
+          <input id="numLanesRange" type="range" min="2" max="8" step="1" value="5" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="closedLanesRange" data-i18n="closedLanesLabel">Blocked Lanes (Barriers)</label>
+            <span id="closedLanesVal" class="val-pill">0</span>
+          </div>
+          <input id="closedLanesRange" type="range" min="0" max="4" step="1" value="0" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="randomClosureRange" data-i18n="randomClosureLabel">Random Closure Chance</label>
+            <span id="randomClosureVal" class="val-pill">0%</span>
+          </div>
+          <input id="randomClosureRange" type="range" min="0" max="0.4" step="0.05" value="0" />
+        </div>
+
+        <hr class="divider" />
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="trafficLoadRange" data-i18n="trafficLoadLabel">Traffic Load</label>
+            <span id="trafficLoadVal" class="val-pill">60%</span>
+          </div>
+          <input id="trafficLoadRange" type="range" min="0.1" max="1.0" step="0.05" value="0.6" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="heavyRatioRange" data-i18n="heavyRatioLabel">Trucks &amp; Buses</label>
+            <span id="heavyRatioVal" class="val-pill">20%</span>
+          </div>
+          <input id="heavyRatioRange" type="range" min="0" max="0.7" step="0.05" value="0.2" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="pCheckRange" data-i18n="pCheckLabel">Extended Check (p_check)</label>
+            <span id="pCheckVal" class="val-pill">8%</span>
+          </div>
+          <input id="pCheckRange" type="range" min="0" max="0.35" step="0.01" value="0.08" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="switchPenaltyRange" data-i18n="switchPenaltyLabel">Lane Switch Penalty</label>
+            <span id="switchPenaltyVal" class="val-pill">7.0s</span>
+          </div>
+          <input id="switchPenaltyRange" type="range" min="0" max="20" step="0.5" value="7" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="alphaRange" data-i18n="alphaLabel">Risk Aversion (α)</label>
+            <span id="alphaVal" class="val-pill">0.75</span>
+          </div>
+          <input id="alphaRange" type="range" min="0" max="2.5" step="0.05" value="0.75" />
+        </div>
+
+        <div class="control-group toggle-group">
+          <label class="toggle-label">
+            <input id="occlusionToggle" type="checkbox" />
+            <span data-i18n="occlusionLabel">Line-of-Sight Occlusion (behind trucks/buses)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card legend-card">
+        <h3 data-i18n="legendTitle">Vehicle Legend</h3>
+        <div class="legend-grid">
+          <div class="legend-item"><span class="swatch sedan"></span><span data-i18n="legSedan">Sedan (~6s)</span></div>
+          <div class="legend-item"><span class="swatch van"></span><span data-i18n="legVan">Van (~10s)</span></div>
+          <div class="legend-item"><span class="swatch truck"></span><span data-i18n="legTruck">Truck (~18s, tall)</span></div>
+          <div class="legend-item"><span class="swatch bus"></span><span data-i18n="legBus">Bus (~22s, tall)</span></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
