@@ -76,9 +76,12 @@ def test_voice_clip_endpoint_serves_mp3() -> None:
     assert resp_he.headers["content-type"].startswith("audio/mpeg")
     assert len(resp_he.content) > 1000
 
-    resp_en = client.get("/api/voice/en/pass")
+    resp_en = client.get("/api/voice/en/yalla")
     assert resp_en.status_code == 200
     assert resp_en.headers["content-type"].startswith("audio/mpeg")
+
+    resp_removed = client.get("/api/voice/he/pass")
+    assert resp_removed.status_code == 404
 
     resp_bad = client.get("/api/voice/fr/unknown")
     assert resp_bad.status_code == 404

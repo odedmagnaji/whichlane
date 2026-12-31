@@ -87,7 +87,6 @@ const state = {
   playbackTimeSec: 0,
   playbackMaxSec: 60,
   checkSoundPlayed: false,
-  passVoicePlayed: false,
   toastTimeout: null,
 };
 
@@ -325,7 +324,6 @@ function beginPlayback(evaluation, isAutoSim, strategyName = "") {
   state.playbackStartTime = performance.now();
   state.playbackTimeSec = 0;
   state.checkSoundPlayed = false;
-  state.passVoicePlayed = false;
 
   const openWaits = evaluation.lanes
     .filter((l) => !l.is_closed)
@@ -690,15 +688,6 @@ function tick(now) {
         state.checkSoundPlayed = true;
         sfx.playCheckAlert();
         triggerVoice("yalla");
-      }
-    }
-
-    // Trigger Female guard voice ("אדוני, אתה יכול לנסוע!" / "Sir, you are clear to go!") when lane clears
-    if (!state.passVoicePlayed && state.playerLane >= 0) {
-      const pLane = state.evaluation.lanes[state.playerLane];
-      if (pLane && state.playbackTimeSec >= pLane.actual_wait_sec * 0.92) {
-        state.passVoicePlayed = true;
-        triggerVoice("pass");
       }
     }
 

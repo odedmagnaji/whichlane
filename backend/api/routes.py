@@ -100,10 +100,8 @@ def run_monte_carlo_benchmark(payload: BenchmarkRequest) -> BenchmarkSummary:
 _VOICE_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
     ("he", "license"): ("מי נתן לך רישיון?!", "he-IL-AvriNeural", "+8%", "+2Hz"),
     ("he", "yalla"): ("יאללה סע אח שלי!", "he-IL-AvriNeural", "+14%", "-18Hz"),
-    ("he", "pass"): ("אדוני, אתה יכול לנסוע!", "he-IL-HilaNeural", "+2%", "+0Hz"),
     ("en", "license"): ("Who gave you a driver license?!", "en-US-GuyNeural", "+10%", "+0Hz"),
     ("en", "yalla"): ("Come on buddy, let us move!", "en-US-ChristopherNeural", "+12%", "-6Hz"),
-    ("en", "pass"): ("Sir, you are clear to go!", "en-US-JennyNeural", "+2%", "+0Hz"),
 }
 
 
