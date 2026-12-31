@@ -116,7 +116,8 @@ export class CheckpointRenderer {
       if (!lane.is_closed) {
         this._drawRoadArrow(ctx, cx, height - 92);
       } else {
-        this._drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse);
+        const variant = (scenario.config.seed + i * 7) % 3;
+        this._drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse, variant);
       }
 
       if (i < numLanes - 1) {
@@ -572,59 +573,202 @@ export class CheckpointRenderer {
     }
   }
 
-  _drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse) {
-    ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+  _drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse, variant = 0) {
+    const cx = lx + laneWidth / 2;
+
+    // Subtle red hazard lane tint + diagonal caution stripes near the booth
+    ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
     ctx.fillRect(lx + 4, this.boothY, laneWidth - 8, height - this.boothY);
 
-    const barrierY = this.commitLineY - 24;
-    const bw = laneWidth - 20;
-    const bx = lx + 10;
+    const sceneY = this.commitLineY - 58;
 
-    ctx.fillStyle = "#ea580c";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 2;
+    // Helper: small orange traffic cone
+    const drawCone = (x, y) => {
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    if (variant === 0) {
+      // Variant 0: Sideways stalled bus blocking the lane with engine smoke & cones
+      ctx.save();
+      ctx.translate(cx, sceneY);
+      ctx.rotate(-0.28);
+      const bw = Math.min(laneWidth - 14, 78);
+      const bh = 32;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2 + 3, -bh / 2 + 4, bw, bh, 7);
+      ctx.fill();
+
+      ctx.fillStyle = "#14b8a6";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bus roof stripe & AC unit
+      ctx.fillStyle = "#99f6e4";
+      ctx.fillRect(-bw / 2 + 6, -bh / 2 + 5, bw - 12, bh - 10);
+      ctx.fillStyle = "#0f766e";
+      ctx.fillRect(-10, -7, 20, 14);
+
+      // Flashing hazard blinkers on corners
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.35 + 0.65 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(-bw / 2 + 3, -bh / 2 + 3, 4, 0, Math.PI * 2);
+      ctx.arc(bw / 2 - 3, bh / 2 - 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Cartoon engine smoke puffs
+      ctx.fillStyle = `rgba(241, 245, 249, ${0.45 + 0.3 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(cx + 18, sceneY - 22 - pulse * 5, 7, 0, Math.PI * 2);
+      ctx.arc(cx + 26, sceneY - 30 - pulse * 7, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawCone(cx - laneWidth * 0.28, sceneY + 34);
+      drawCone(cx, sceneY + 38);
+      drawCone(cx + laneWidth * 0.28, sceneY + 34);
+    } else if (variant === 1) {
+      // Variant 1: Minor anime fender-bender crash blocking the lane
+      const drawBumpedCar = (x, y, angle, bodyCol, roofCol) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.fillStyle = bodyCol;
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-14, -21, 28, 42, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = roofCol;
+        ctx.beginPath();
+        ctx.roundRect(-10, -8, 20, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = "#7dd3fc";
+        ctx.fillRect(-10, -16, 20, 6);
+        // Hazard blinkers
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.3 + 0.7 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(-10, 19, 3.5, 0, Math.PI * 2);
+        ctx.arc(10, 19, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      drawBumpedCar(cx - 12, sceneY - 12, 0.42, "#ef4444", "#fca5a5");
+      drawBumpedCar(cx + 13, sceneY + 10, -0.52, "#3b82f6", "#93c5fd");
+
+      // Comic starburst impact mark
+      ctx.save();
+      ctx.translate(cx, sceneY - 1);
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.8 + 0.2 * pulse})`;
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 === 0 ? 13 : 6;
+        const a = (k * Math.PI) / 5;
+        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      drawCone(cx - laneWidth * 0.28, sceneY + 42);
+      drawCone(cx + laneWidth * 0.28, sceneY + 42);
+    } else {
+      // Variant 2: Staggered orange/white roadblock barriers + beacons + cones
+      const bw = laneWidth - 22;
+      const bx = lx + 11;
+      for (const offset of [-18, 12]) {
+        const by = sceneY + offset;
+        ctx.fillStyle = "#ea580c";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 18, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        for (let sx = bx + 7; sx < bx + bw - 9; sx += 15) {
+          ctx.fillRect(sx, by + 5, 7, 8);
+        }
+      }
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.4 + 0.6 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(bx + 12, sceneY - 22, 5, 0, Math.PI * 2);
+      ctx.arc(bx + bw - 12, sceneY - 22, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawCone(cx - laneWidth * 0.26, sceneY + 44);
+      drawCone(cx, sceneY + 47);
+      drawCone(cx + laneWidth * 0.26, sceneY + 44);
+    }
+
+    // Compact dark-red pill label underneath the scene
+    ctx.fillStyle = "rgba(153, 27, 27, 0.9)";
+    ctx.strokeStyle = "#fef2f2";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(bx, barrierY, bw, 22, 5);
+    ctx.roundRect(cx - 34, this.commitLineY - 4, 68, 19, 999);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
-    for (let sx = bx + 7; sx < bx + bw - 9; sx += 16) {
-      ctx.fillRect(sx, barrierY + 6, 7, 10);
-    }
-
-    const beaconAlpha = 0.45 + 0.55 * pulse;
-    ctx.fillStyle = `rgba(250, 204, 21, ${beaconAlpha})`;
-    ctx.beginPath();
-    ctx.arc(bx + 12, barrierY - 4, 5, 0, Math.PI * 2);
-    ctx.arc(bx + bw - 12, barrierY - 4, 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#991b1b";
-    ctx.lineWidth = 3;
-    ctx.font = "800 12px Fredoka, Rubik, sans-serif";
+    ctx.font = "800 10px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.strokeText(this.i18n.t("canvasClosed"), lx + laneWidth / 2, barrierY + 40);
-    ctx.fillText(this.i18n.t("canvasClosed"), lx + laneWidth / 2, barrierY + 40);
+    ctx.fillText(this.i18n.t("canvasClosed"), cx, this.commitLineY + 9);
   }
 
   _drawOcclusionCloud(ctx, cx, cy, maxW) {
+    // Sleek translucent blind-spot mist (no plain white rectangle!)
     ctx.save();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 4]);
+    const grad = ctx.createRadialGradient(cx, cy, 6, cx, cy, maxW * 0.65);
+    grad.addColorStop(0, "rgba(15, 23, 42, 0.72)");
+    grad.addColorStop(0.7, "rgba(30, 41, 59, 0.45)");
+    grad.addColorStop(1, "rgba(30, 41, 59, 0)");
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.roundRect(cx - maxW / 2, cy - 16, maxW, 32, 10);
+    ctx.ellipse(cx, cy, maxW * 0.56, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft stylized fog wisps
+    ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
+    ctx.beginPath();
+    ctx.arc(cx - maxW * 0.22, cy - 4, 11, 0, Math.PI * 2);
+    ctx.arc(cx + maxW * 0.18, cy + 3, 12, 0, Math.PI * 2);
+    ctx.arc(cx, cy - 6, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp dark pill with subtle blind-spot icon
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 34, cy - 10, 68, 20, 999);
     ctx.fill();
     ctx.stroke();
 
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 11px Fredoka, Rubik, sans-serif";
+    ctx.fillStyle = "#fef08a";
+    ctx.font = "800 10px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`? ${this.i18n.t("canvasHidden")}`, cx, cy + 4);
+    ctx.fillText(`👁‍🗨 ${this.i18n.t("canvasHidden")}`, cx, cy + 3.5);
     ctx.restore();
   }
 
