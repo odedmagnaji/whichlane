@@ -1,5 +1,7 @@
 # WhichLane 🚗🚕🚚🚌
 
+**Live Demo:** https://whichlane-zeta.vercel.app
+
 A deterministic 5-lane checkpoint queue simulator, browser game, and Monte Carlo strategy benchmark.
 
 ## The Story
