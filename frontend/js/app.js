@@ -155,13 +155,40 @@ function readConfig() {
   };
 }
 
-function showToast(msg) {
+function showToast(msg, variant = "default") {
   els.toastBanner.textContent = msg;
-  els.toastBanner.classList.remove("hidden");
+  els.toastBanner.className = variant === "success" ? "toast toast-success" : "toast";
   clearTimeout(state.toastTimeout);
   state.toastTimeout = setTimeout(() => {
     els.toastBanner.classList.add("hidden");
-  }, 2600);
+  }, 3000);
+}
+
+async function copyTextReliable(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 function syncSliderLabels() {
@@ -575,13 +602,21 @@ els.shareBtn.addEventListener("click", async () => {
     load: String(cfg.traffic_load),
   }).toString();
 
-  try {
-    await navigator.clipboard.writeText(url.toString());
-  } catch {
-    // Fallback if clipboard blocked
+  const shareUrl = url.toString();
+  window.history.replaceState({}, "", shareUrl);
+
+  const copied = await copyTextReliable(shareUrl);
+  if (copied) {
+    els.shareBtn.textContent = i18n.t("shareCopiedBtn");
+    els.shareBtn.classList.add("copied");
+    showToast(i18n.t("toastShared", cfg.seed), "success");
+    setTimeout(() => {
+      els.shareBtn.textContent = i18n.t("shareChallenge");
+      els.shareBtn.classList.remove("copied");
+    }, 2200);
+  } else {
+    window.prompt(i18n.t("sharePrompt"), shareUrl);
   }
-  window.history.replaceState({}, "", url.toString());
-  showToast(i18n.t("toastShared"));
 });
 
 els.langToggleBtn.addEventListener("click", () => {
