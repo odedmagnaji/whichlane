@@ -4,7 +4,6 @@ import { CheckpointRenderer } from "./renderer.js";
 
 const i18n = createI18n("en");
 
-// DOM references
 const canvas = document.getElementById("gameCanvas");
 const renderer = new CheckpointRenderer(canvas, i18n);
 
@@ -27,9 +26,10 @@ const els = {
   toastBanner: document.getElementById("toastBanner"),
   hudSeed: document.getElementById("hudSeed"),
   hudDistance: document.getElementById("hudDistance"),
+  hudZone: document.getElementById("hudZone"),
   hudLane: document.getElementById("hudLane"),
   hudSwitches: document.getElementById("hudSwitches"),
-  // Settings inputs
+  // Settings
   seedInput: document.getElementById("seedInput"),
   numLanesRange: document.getElementById("numLanesRange"),
   numLanesVal: document.getElementById("numLanesVal"),
@@ -55,18 +55,26 @@ const els = {
   benchResultsArea: document.getElementById("benchResultsArea"),
 };
 
+// Approach zone thresholds (distance remaining in meters out of 200m):
+// 200m -> 80m : "open"   (early highway approach — free lane positioning, no merge penalty)
+//  80m -> 30m : "tight"  (tight merge behind queues — switching incurs switch_penalty_sec)
+//  30m ->  0m : "locked" (past the Commit Line & solid curbs — stuck in chosen lane!)
+const TIGHT_ZONE_M = 80;
+const COMMIT_LINE_M = 30;
+
 const state = {
-  mode: "game", // "game" | "autosim" | "benchmark"
+  mode: "game",
   phase: "idle", // "idle" | "approaching" | "finished"
+  zone: "open", // "open" | "tight" | "locked"
   publicScenario: null,
   evaluation: null,
   initialLane: -1,
   playerLane: -1,
   switchCount: 0,
-  approachProgress: 0, // 0..1
+  approachProgress: 0,
   playerVisualX: null,
   approachStartTime: 0,
-  approachDurationMs: 6500,
+  approachDurationMs: 7500,
   toastTimeout: null,
 };
 
@@ -100,8 +108,6 @@ function showToast(msg) {
 function syncSliderLabels() {
   const numLanes = Number(els.numLanesRange.value);
   els.numLanesVal.textContent = String(numLanes);
-
-  // Ensure closed_lanes_count slider max is always numLanes - 1
   els.closedLanesRange.max = String(Math.max(0, numLanes - 1));
   if (Number(els.closedLanesRange.value) >= numLanes) {
     els.closedLanesRange.value = String(numLanes - 1);
@@ -115,11 +121,37 @@ function syncSliderLabels() {
   els.alphaVal.textContent = Number(els.alphaRange.value).toFixed(2);
 }
 
+function computeZone(remainingM) {
+  if (remainingM <= COMMIT_LINE_M) return "locked";
+  if (remainingM <= TIGHT_ZONE_M) return "tight";
+  return "open";
+}
+
 function updateHud() {
   const cfg = readConfig();
   els.hudSeed.textContent = `#${cfg.seed}`;
   const remainingM = Math.max(0, Math.round((1 - state.approachProgress) * cfg.approach_distance_m));
   els.hudDistance.textContent = `${remainingM}m`;
+
+  const prevZone = state.zone;
+  state.zone = state.phase === "idle" ? "open" : computeZone(remainingM);
+
+  // Record initial lane right as you enter the tight merge zone behind the queues
+  if (prevZone === "open" && state.zone === "tight") {
+    state.initialLane = state.playerLane;
+  }
+
+  if (state.zone === "open") {
+    els.hudZone.textContent = i18n.t("zoneOpen");
+    els.hudZone.className = "zone-pill zone-open";
+  } else if (state.zone === "tight") {
+    els.hudZone.textContent = i18n.t("zoneTight");
+    els.hudZone.className = "zone-pill zone-tight";
+  } else {
+    els.hudZone.textContent = i18n.t("zoneLocked");
+    els.hudZone.className = "zone-pill zone-locked";
+  }
+
   els.hudLane.textContent = state.playerLane >= 0 ? `L${state.playerLane + 1}` : "—";
   els.hudSwitches.textContent = String(state.switchCount);
 }
@@ -135,6 +167,7 @@ async function loadPreviewScenario() {
   state.publicScenario = pub;
   state.evaluation = null;
   state.phase = "idle";
+  state.zone = "open";
   state.approachProgress = 0;
   state.switchCount = 0;
   state.playerLane = firstOpenLane(pub);
@@ -180,10 +213,18 @@ function selectLane(targetIdx) {
   }
   if (targetIdx === state.playerLane) return;
 
-  if (state.phase === "idle") {
+  if (state.phase === "approaching" && state.zone === "locked") {
+    showToast(i18n.t("toastLocked"));
+    return;
+  }
+
+  if (state.phase === "idle" || state.zone === "open") {
     state.playerLane = targetIdx;
     state.initialLane = targetIdx;
-  } else if (state.phase === "approaching") {
+    if (state.phase === "approaching") {
+      showToast(i18n.t("toastSwitchedFree", targetIdx + 1));
+    }
+  } else if (state.zone === "tight") {
     state.playerLane = targetIdx;
     state.switchCount += 1;
     const pen = Number(els.switchPenaltyRange.value).toFixed(1);
@@ -196,6 +237,7 @@ async function finishGameRound() {
   if (state.phase !== "approaching") return;
   state.phase = "finished";
   state.approachProgress = 1;
+  state.zone = "locked";
   els.lockInBtn.classList.add("hidden");
   updateHud();
 
@@ -223,6 +265,7 @@ async function startAutoSim() {
     state.initialLane = state.playerLane;
     state.switchCount = 0;
     state.approachProgress = 1;
+    state.zone = "locked";
     state.phase = "finished";
     updateHud();
     renderRoundResults(res.evaluation, true, strategy);
@@ -297,9 +340,9 @@ function renderRoundResults(ev, isAutoSim, autoStrategyName = "") {
       (r) => `
       <tr class="${r.cls}">
         <td>${r.name}</td>
-        <td>L${r.lane}</td>
-        <td>${r.wait.toFixed(1)}s</td>
-        <td>+${r.regret.toFixed(1)}s</td>
+        <td class="mono">L${r.lane}</td>
+        <td class="mono">${r.wait.toFixed(1)}s</td>
+        <td class="mono">+${r.regret.toFixed(1)}s</td>
       </tr>
     `
     )
@@ -333,7 +376,7 @@ function renderBenchmarkResults(summary) {
         <div class="bar-row">
           <strong>${r.strategy}</strong>
           <div class="bar-track"><div class="${cls}" style="width:${pct}%"></div></div>
-          <span>${r.mean_wait_sec.toFixed(1)}s</span>
+          <span class="mono">${r.mean_wait_sec.toFixed(1)}s</span>
         </div>
       `;
     })
@@ -344,10 +387,10 @@ function renderBenchmarkResults(summary) {
       (r) => `
       <tr class="${r.strategy === "Oracle" ? "highlight-oracle" : ""}">
         <td><strong>${r.strategy}</strong></td>
-        <td>${r.mean_wait_sec.toFixed(2)}s</td>
-        <td>${r.p95_wait_sec.toFixed(2)}s</td>
-        <td>${(r.win_rate * 100).toFixed(1)}%</td>
-        <td>+${r.mean_regret_sec.toFixed(2)}s</td>
+        <td class="mono">${r.mean_wait_sec.toFixed(2)}s</td>
+        <td class="mono">${r.p95_wait_sec.toFixed(2)}s</td>
+        <td class="mono">${(r.win_rate * 100).toFixed(1)}%</td>
+        <td class="mono">+${r.mean_regret_sec.toFixed(2)}s</td>
       </tr>
     `
     )
@@ -401,6 +444,7 @@ els.langToggleBtn.addEventListener("click", () => {
   i18n.toggle();
   i18n.applyToDom();
   updatePrimaryButtonText();
+  updateHud();
   if (state.evaluation) {
     renderRoundResults(
       state.evaluation,
