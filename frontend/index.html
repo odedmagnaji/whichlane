@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WhichLane — Checkpoint Queue Strategy Game</title>
+  <title>WhichLane — The Ariel Commuter's Dilemma</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&family=Rubik:wght@500;700;800;900&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="/styles.css" />
@@ -15,77 +15,70 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <span></span><span></span><span></span>
-      </div>
-      <div>
-        <h1 class="brand-title">WhichLane</h1>
-        <p class="brand-sub" data-i18n="subtitle">Checkpoint Queue Simulator &amp; Strategy Game</p>
+      <div class="logo-stack">
+        <h1 class="comic-logo">WHICHLANE!</h1>
+        <p class="comic-sub" data-i18n="subtitle">The Ariel Commuter's Dilemma</p>
       </div>
     </div>
 
-    <nav class="mode-tabs" role="tablist">
-      <button class="tab-btn active" data-mode="game" data-i18n="modeGame">Human vs. Bots</button>
-      <button class="tab-btn" data-mode="autosim" data-i18n="modeAutoSim">Auto-Simulation</button>
-      <button class="tab-btn" data-mode="benchmark" data-i18n="modeBenchmark">Benchmark Lab</button>
-    </nav>
+    <div class="route-banner">
+      <span class="route-main" data-i18n="routeBanner">ROUTE: Ariel → Home · 200m to Booths</span>
+      <div class="route-meta">
+        <span><span data-i18n="seedLabel">Seed</span>: <strong id="hudSeed">#42</strong></span>
+        <span class="dot">•</span>
+        <span><span data-i18n="distanceLabel">Distance</span>: <strong id="hudDistance">200m</strong></span>
+        <span class="dot">•</span>
+        <span id="hudZone" class="zone-pill zone-open" data-i18n="zoneOpen">Open Approach</span>
+      </div>
+    </div>
 
-    <div class="topbar-actions">
-      <button id="muteToggleBtn" class="lang-btn" title="Toggle Sound">🔊</button>
-      <button id="shareBtn" class="lang-btn" data-i18n="shareChallenge">Share Challenge</button>
-      <button id="langToggleBtn" class="lang-btn" title="Switch Language">עב / EN</button>
+    <div class="topbar-right">
+      <nav class="mode-tabs" role="tablist">
+        <button class="tab-btn active" data-mode="game" data-i18n="modeGame">Play</button>
+        <button class="tab-btn" data-mode="autosim" data-i18n="modeAutoSim">Auto-Sim</button>
+        <button class="tab-btn" data-mode="benchmark" data-i18n="modeBenchmark">MC Lab</button>
+      </nav>
+      <div class="topbar-actions">
+        <button id="muteToggleBtn" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="shareBtn" class="icon-btn" data-i18n="shareChallenge">Share</button>
+        <button id="langToggleBtn" class="icon-btn" title="Switch Language">עב / EN</button>
+      </div>
     </div>
   </header>
 
   <main class="layout">
-    <!-- Left / Main Visual Stage -->
     <section class="stage-panel">
-      <!-- Game & Auto-Sim Canvas Area -->
-      <div id="canvasContainer" class="surface stage-card">
-        <div class="telemetry-strip">
-          <div class="tele-item">
-            <span class="tele-label" data-i18n="seedLabel">Seed</span>
-            <strong id="hudSeed" class="mono">#42</strong>
-          </div>
-          <div class="tele-item">
-            <span class="tele-label" data-i18n="distanceLabel">Distance</span>
-            <strong id="hudDistance" class="mono">200m</strong>
-          </div>
-          <div class="tele-item">
-            <span class="tele-label" data-i18n="zoneLabel">Zone</span>
-            <strong id="hudZone" class="zone-pill zone-open" data-i18n="zoneOpen">Open Approach</strong>
-          </div>
-          <div class="tele-item">
-            <span class="tele-label" data-i18n="laneLabel">Lane</span>
-            <strong id="hudLane" class="mono">—</strong>
-          </div>
-          <div class="tele-item">
-            <span class="tele-label" data-i18n="switchesLabel">Switches</span>
-            <strong id="hudSwitches" class="mono">0</strong>
-          </div>
-        </div>
-
+      <div id="canvasContainer" class="arcade-card stage-card">
         <div class="canvas-frame">
-          <canvas id="gameCanvas" width="840" height="590"></canvas>
+          <canvas id="gameCanvas" width="880" height="590"></canvas>
         </div>
 
         <div id="toastBanner" class="toast hidden"></div>
 
-        <div class="stage-footer">
-          <div class="controls-hint" id="controlsHint" data-i18n="controlsHint">
-            Keys 1–8, ← / →, or click an open lane before the Commit Line (30m)
-          </div>
+        <!-- Colorful Arcade Lane Buttons + Action Controls -->
+        <div class="arcade-dock">
+          <div id="laneButtonsBar" class="lane-buttons-bar"></div>
           <div class="action-buttons">
-            <button id="primaryActionBtn" class="btn btn-primary" data-i18n="startRound">Start Round</button>
-            <button id="lockInBtn" class="btn btn-amber hidden" data-i18n="lockInNow">Lock In Now</button>
-            <button id="skipPlaybackBtn" class="btn btn-outline hidden" data-i18n="skipPlayback">Skip Playback</button>
-            <button id="randomSeedBtn" class="btn btn-outline" data-i18n="newSeed">New Seed</button>
+            <button id="primaryActionBtn" class="arcade-btn btn-green" data-i18n="startRound">Start Round</button>
+            <button id="lockInBtn" class="arcade-btn btn-amber hidden" data-i18n="lockInNow">Lock In!</button>
+            <button id="skipPlaybackBtn" class="arcade-btn btn-sky hidden" data-i18n="skipPlayback">Skip 5x</button>
+            <button id="randomSeedBtn" class="arcade-btn btn-slate" data-i18n="newSeed">New Seed</button>
+          </div>
+        </div>
+
+        <div class="dock-subbar">
+          <span class="controls-hint" id="controlsHint" data-i18n="controlsHint">
+            Keys 1–8, ← / →, or click a lane button before the Commit Line (30m)
+          </span>
+          <div class="mini-stats">
+            <span><span data-i18n="laneLabel">Lane</span>: <strong id="hudLane">—</strong></span>
+            <span><span data-i18n="switchesLabel">Switches</span>: <strong id="hudSwitches">0</strong></span>
           </div>
         </div>
       </div>
 
       <!-- Benchmark Lab View -->
-      <div id="benchmarkContainer" class="surface benchmark-card hidden">
+      <div id="benchmarkContainer" class="arcade-card benchmark-card hidden">
         <div class="bench-header">
           <div>
             <h2 data-i18n="benchTitle">Monte Carlo Benchmark Lab</h2>
@@ -105,9 +98,9 @@
             </label>
             <label class="inline-field">
               <span data-i18n="baseSeedLabel">Base Seed</span>
-              <input id="benchBaseSeed" type="number" value="1000" min="1" max="999999" class="mono" />
+              <input id="benchBaseSeed" type="number" value="1000" min="1" max="999999" />
             </label>
-            <button id="runBenchBtn" class="btn btn-primary" data-i18n="runBenchmark">Run Benchmark</button>
+            <button id="runBenchBtn" class="arcade-btn btn-green" data-i18n="runBenchmark">Run Benchmark</button>
           </div>
         </div>
 
@@ -118,10 +111,10 @@
         </div>
       </div>
 
-      <!-- Post-Round Results Card -->
-      <div id="resultsCard" class="surface results-card hidden">
+      <!-- Post-Round Algorithm Leaderboard Card -->
+      <div id="resultsCard" class="arcade-card results-card hidden">
         <div class="results-header">
-          <h3 id="resultsTitle" data-i18n="roundResults">Round Results</h3>
+          <h3 id="resultsTitle" data-i18n="roundResults">Algorithm Leaderboard</h3>
           <span id="resultsBadge" class="badge"></span>
         </div>
         <div class="kpi-grid" id="resultsKpis"></div>
@@ -143,24 +136,23 @@
 
     <!-- Right / Settings Sidebar -->
     <aside class="sidebar">
-      <div class="surface panel-card">
+      <div class="arcade-card panel-card">
         <div class="panel-head">
           <h3 data-i18n="scenarioSettings">Scenario Settings</h3>
           <div class="seed-box">
             <span data-i18n="seedLabel">Seed</span>
-            <input id="seedInput" type="number" value="42" min="1" max="999999" class="seed-input mono" />
+            <input id="seedInput" type="number" value="42" min="1" max="999999" class="seed-input" />
           </div>
         </div>
 
-        <!-- Auto-sim Strategy Selector -->
         <div id="autoSimStrategyGroup" class="control-group hidden">
           <label for="autoStrategySelect" class="group-label" data-i18n="strategyLabel">Algorithm</label>
           <select id="autoStrategySelect">
-            <option value="RiskAwareEV" selected>RiskAwareEV (E[T] + α·σ)</option>
-            <option value="WeightedLoad">WeightedLoad</option>
-            <option value="GreedyCount">GreedyCount</option>
-            <option value="Random">Random</option>
-            <option value="Oracle">Oracle (Omniscient)</option>
+            <option value="RiskAwareEV" selected>🐻 RiskAwareEV (E[T] + α·σ)</option>
+            <option value="WeightedLoad">🐶 WeightedLoad</option>
+            <option value="GreedyCount">🦊 GreedyCount</option>
+            <option value="Random">🎲 Random</option>
+            <option value="Oracle">🦉 Oracle (Omniscient)</option>
           </select>
         </div>
 
@@ -169,7 +161,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="numLanesRange" data-i18n="numLanesLabel">Total Lanes</label>
-            <span id="numLanesVal" class="val-chip mono">5</span>
+            <span id="numLanesVal" class="val-chip">5</span>
           </div>
           <input id="numLanesRange" type="range" min="2" max="8" step="1" value="5" />
         </div>
@@ -177,7 +169,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="closedLanesRange" data-i18n="closedLanesLabel">Blocked Lanes (Barriers)</label>
-            <span id="closedLanesVal" class="val-chip mono">0</span>
+            <span id="closedLanesVal" class="val-chip">0</span>
           </div>
           <input id="closedLanesRange" type="range" min="0" max="4" step="1" value="0" />
         </div>
@@ -185,7 +177,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="randomClosureRange" data-i18n="randomClosureLabel">Random Closure Chance</label>
-            <span id="randomClosureVal" class="val-chip mono">0%</span>
+            <span id="randomClosureVal" class="val-chip">0%</span>
           </div>
           <input id="randomClosureRange" type="range" min="0" max="0.4" step="0.05" value="0" />
         </div>
@@ -195,7 +187,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="trafficLoadRange" data-i18n="trafficLoadLabel">Traffic Load</label>
-            <span id="trafficLoadVal" class="val-chip mono">60%</span>
+            <span id="trafficLoadVal" class="val-chip">60%</span>
           </div>
           <input id="trafficLoadRange" type="range" min="0.1" max="1.0" step="0.05" value="0.6" />
         </div>
@@ -203,7 +195,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="heavyRatioRange" data-i18n="heavyRatioLabel">Trucks &amp; Buses</label>
-            <span id="heavyRatioVal" class="val-chip mono">20%</span>
+            <span id="heavyRatioVal" class="val-chip">20%</span>
           </div>
           <input id="heavyRatioRange" type="range" min="0" max="0.7" step="0.05" value="0.2" />
         </div>
@@ -211,15 +203,15 @@
         <div class="control-group">
           <div class="control-row">
             <label for="cargoRatioRange" data-i18n="cargoRatioLabel">Cargo / Loaded (3.5× check)</label>
-            <span id="cargoRatioVal" class="val-chip mono">15%</span>
+            <span id="cargoRatioVal" class="val-chip">15%</span>
           </div>
           <input id="cargoRatioRange" type="range" min="0" max="0.5" step="0.05" value="0.15" />
         </div>
 
         <div class="control-group">
           <div class="control-row">
-            <label for="pCheckRange" data-i18n="pCheckLabel">Extended Check (p_check)</label>
-            <span id="pCheckVal" class="val-chip mono">8%</span>
+            <label for="pCheckRange" data-i18n="pCheckLabel">Base Check Risk (p_check)</label>
+            <span id="pCheckVal" class="val-chip">8%</span>
           </div>
           <input id="pCheckRange" type="range" min="0" max="0.35" step="0.01" value="0.08" />
         </div>
@@ -227,7 +219,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="switchPenaltyRange" data-i18n="switchPenaltyLabel">Lane Switch Penalty</label>
-            <span id="switchPenaltyVal" class="val-chip mono">7.0s</span>
+            <span id="switchPenaltyVal" class="val-chip">7.0s</span>
           </div>
           <input id="switchPenaltyRange" type="range" min="0" max="20" step="0.5" value="7" />
         </div>
@@ -235,7 +227,7 @@
         <div class="control-group">
           <div class="control-row">
             <label for="alphaRange" data-i18n="alphaLabel">Risk Aversion (α)</label>
-            <span id="alphaVal" class="val-chip mono">0.75</span>
+            <span id="alphaVal" class="val-chip">0.75</span>
           </div>
           <input id="alphaRange" type="range" min="0" max="2.5" step="0.05" value="0.75" />
         </div>
@@ -247,8 +239,8 @@
         </label>
       </div>
 
-      <div class="surface panel-card legend-card">
-        <h3 data-i18n="legendTitle">Vehicle Legend</h3>
+      <div class="arcade-card panel-card legend-card">
+        <h3 data-i18n="legendTitle">Vehicle &amp; Bot Legend</h3>
         <div class="legend-grid">
           <div class="legend-item"><span class="swatch sedan"></span><span data-i18n="legSedan">Sedan (~6s)</span></div>
           <div class="legend-item"><span class="swatch van"></span><span data-i18n="legVan">Van (~10s)</span></div>

@@ -1,18 +1,34 @@
 /**
- * High-craft stylized night-checkpoint 2D Canvas renderer with live 5x queue-drain playback.
- * Features:
- * - Wide metallic canopy with warm floodlight cones & guard booths with lit windows
- * - Animated boom gates per lane (lift green on pass, stay down red on CHECK!)
- * - Black-and-white curbed islands, dashed approach lines, painted Commit Line (30m)
- * - Commercial Cargo / Loaded Roof-Rack neutral visual markers (elevated check risk)
- * - Smooth 5x fast-forward queue draining animation so you watch lanes race in real time
+ * Vibrant Anime / Arcade Daylight Checkpoint 2D Canvas Renderer.
+ * Inspired by sunny Israeli highway checkpoints:
+ * - Sky blue & fluffy clouds + rolling golden hills + cypress trees on shoulders
+ * - Wide metallic checkpoint canopy with bold LED lane boards & traffic lights
+ * - Guard booths with cute anime guards peeking out + animated red/white boom gates
+ * - Cute anime drivers visible inside windshields, comic "!!!" stall alerts,
+ *   neutral cargo roof-racks, floating bot animal avatars, and Hebrew comic speech bubbles!
  */
 
-const VEHICLE_STYLES = {
-  sedan: { w: 28, h: 42, color: "#60a5fa", roof: "#93c5fd" },
-  van: { w: 32, h: 50, color: "#a78bfa", roof: "#c4b5fd" },
-  truck: { w: 36, h: 68, color: "#f97316", roof: "#fdba74" },
-  bus: { w: 38, h: 78, color: "#eab308", roof: "#fef08a" },
+const SEDAN_PALETTE = [
+  { color: "#3b82f6", roof: "#93c5fd" },
+  { color: "#ef4444", roof: "#fca5a5" },
+  { color: "#10b981", roof: "#6ee7b7" },
+  { color: "#a855f7", roof: "#d8b4fe" },
+  { color: "#f8fafc", roof: "#e2e8f0" },
+];
+
+const VEHICLE_DIMS = {
+  sedan: { w: 32, h: 46 },
+  van: { w: 36, h: 54 },
+  truck: { w: 40, h: 70 },
+  bus: { w: 42, h: 80 },
+};
+
+const BOT_AVATARS = {
+  GreedyCount: { emoji: "🦊", label: "Greedy" },
+  RiskAwareEV: { emoji: "🐻", label: "RiskAware" },
+  WeightedLoad: { emoji: "🐶", label: "Weighted" },
+  Oracle: { emoji: "🦉", label: "Oracle" },
+  Random: { emoji: "🎲", label: "Random" },
 };
 
 export class CheckpointRenderer {
@@ -20,12 +36,12 @@ export class CheckpointRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.i18n = i18n;
-    this.roadLeft = 58;
-    this.roadRight = canvas.width - 58;
+    this.roadLeft = 78;
+    this.roadRight = canvas.width - 78;
     this.canopyY = 64;
-    this.boothY = 104;
-    this.commitLineY = canvas.height - 150;
-    this.approachBottomY = canvas.height - 44;
+    this.boothY = 108;
+    this.commitLineY = canvas.height - 148;
+    this.approachBottomY = canvas.height - 46;
   }
 
   getLaneGeometry(numLanes) {
@@ -53,48 +69,32 @@ export class CheckpointRenderer {
     const lanes = scenario.lanes;
     const numLanes = lanes.length;
     const { roadWidth, laneWidth } = this.getLaneGeometry(numLanes);
-    const pulse = (Math.sin(timestampMs / 220) + 1) / 2;
+    const pulse = (Math.sin(timestampMs / 210) + 1) / 2;
     const isPlayback = state.phase === "playback" && Boolean(state.evaluation);
     const isFinished = state.phase === "finished" && Boolean(state.evaluation);
 
-    // 1. Matte dark night shoulder & asphalt roadbed
-    ctx.fillStyle = "#0a0d13";
-    ctx.fillRect(0, 0, width, height);
+    // 1. Sunny anime countryside shoulders (golden hills, grass, cute trees)
+    this._drawSunnyScenery(ctx, width, height);
 
-    ctx.fillStyle = "#1b212c";
+    // 2. Sunlit warm slate-gray asphalt roadbed
+    ctx.fillStyle = "#5c6675";
     ctx.fillRect(this.roadLeft, 0, roadWidth, height);
 
-    // Subtle tire wear tracks in each open lane
     for (let i = 0; i < numLanes; i++) {
       const lx = this.roadLeft + i * laneWidth;
       const cx = lx + laneWidth / 2;
       if (i % 2 === 0) {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.015)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
         ctx.fillRect(lx, 0, laneWidth, height);
       }
       if (!lanes[i].is_closed) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
-        ctx.fillRect(cx - 11, this.boothY, 4, height - this.boothY);
-        ctx.fillRect(cx + 7, this.boothY, 4, height - this.boothY);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.08)";
+        ctx.fillRect(cx - 12, this.boothY, 5, height - this.boothY);
+        ctx.fillRect(cx + 7, this.boothY, 5, height - this.boothY);
       }
     }
 
-    // Warm overhead floodlight glow beneath canopy
-    const glow = ctx.createRadialGradient(
-      width / 2,
-      this.canopyY + 32,
-      28,
-      width / 2,
-      this.canopyY + 70,
-      roadWidth * 0.62
-    );
-    glow.addColorStop(0, "rgba(251, 191, 36, 0.22)");
-    glow.addColorStop(0.55, "rgba(245, 158, 11, 0.06)");
-    glow.addColorStop(1, "rgba(27, 33, 44, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(this.roadLeft, 0, roadWidth, 350);
-
-    // 2. Lane highlights, arrows, curbed islands & dashed approach lines
+    // 3. Lane highlights, arrows, curbed islands, dashed lines & Commit Line
     for (let i = 0; i < numLanes; i++) {
       const lx = this.roadLeft + i * laneWidth;
       const cx = lx + laneWidth / 2;
@@ -103,18 +103,18 @@ export class CheckpointRenderer {
       if (state.playerLane === i && !lane.is_closed) {
         ctx.fillStyle =
           state.zone === "locked" && !isFinished
-            ? "rgba(239, 68, 68, 0.09)"
-            : "rgba(56, 189, 248, 0.1)";
+            ? "rgba(239, 68, 68, 0.16)"
+            : "rgba(250, 204, 21, 0.16)";
         ctx.fillRect(lx + 4, this.boothY, laneWidth - 8, height - this.boothY);
       }
 
       if (isFinished && state.evaluation.oracle_lane === i) {
-        ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
+        ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
         ctx.fillRect(lx + 4, this.boothY, laneWidth - 8, height - this.boothY);
       }
 
       if (!lane.is_closed) {
-        this._drawRoadArrow(ctx, cx, height - 90);
+        this._drawRoadArrow(ctx, cx, height - 92);
       } else {
         this._drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse);
       }
@@ -129,8 +129,8 @@ export class CheckpointRenderer {
     this._drawCommitLine(ctx, roadWidth, state.zone === "locked");
     this._drawOuterEdges(ctx, height);
 
-    // 3. Vehicles & live boom gate state
-    const gateStates = new Array(numLanes).fill("idle"); // "idle" | "open" | "check" | "done"
+    // 4. Vehicles & boom gates
+    const gateStates = new Array(numLanes).fill("idle");
     const playerLaneTailY = { y: this.commitLineY - 26 };
 
     if (isPlayback) {
@@ -139,7 +139,8 @@ export class CheckpointRenderer {
       this._renderStaticQueues(ctx, state, laneWidth, pulse, isFinished);
     }
 
-    // 4. Player's car
+    // 5. Player's sporty yellow-and-white anime hatchback
+    let playerCarY = this.approachBottomY;
     if (state.playerLane >= 0 && state.playerLane < numLanes) {
       const targetX = this.roadLeft + state.playerLane * laneWidth + laneWidth / 2;
       if (state.playerVisualX === null) {
@@ -148,41 +149,167 @@ export class CheckpointRenderer {
         state.playerVisualX += (targetX - state.playerVisualX) * 0.22;
       }
 
-      let playerY;
       if (isPlayback) {
         const gtLane = state.evaluation.lanes[state.playerLane];
         const done = state.playbackTimeSec >= gtLane.actual_wait_sec;
         if (done) {
           const exitT = Math.min(1, (state.playbackTimeSec - gtLane.actual_wait_sec) / 4.0);
-          playerY = this.boothY + 12 - exitT * 110;
+          playerCarY = this.boothY + 14 - exitT * 115;
         } else {
-          playerY = Math.min(this.commitLineY - 14, playerLaneTailY.y + 24);
+          playerCarY = Math.min(this.commitLineY - 12, playerLaneTailY.y + 24);
         }
       } else {
         const progress = Math.max(0, Math.min(1, state.approachProgress));
         const endY = this.commitLineY - 26;
-        playerY = this.approachBottomY - progress * (this.approachBottomY - endY);
+        playerCarY = this.approachBottomY - progress * (this.approachBottomY - endY);
       }
 
-      if (playerY > -40) {
+      if (playerCarY > -40) {
         this._drawPlayerCar(
           ctx,
           state.playerVisualX,
-          playerY,
+          playerCarY,
           state.zone === "locked" && !isPlayback && !isFinished,
           pulse
         );
       }
     }
 
-    // 5. Boom gates, guard booths & overhead metallic canopy
+    // 6. Boom gates, guard booths with cute anime guards, and metallic canopy
     this._drawBoomGatesAndBooths(ctx, lanes, laneWidth, gateStates);
     this._drawCanopy(ctx, lanes, laneWidth, state, isPlayback, isFinished, pulse);
 
-    // 6. Live 5x Playback Clock overlay
+    // 7. Floating Bot Avatars after round ends (just like the inspiration art!)
+    if (isFinished && state.evaluation) {
+      this._drawBotAvatars(ctx, state.evaluation, laneWidth);
+    }
+
+    // 8. Live 5x Playback Clock overlay
     if (isPlayback) {
       this._drawPlaybackClock(ctx, state.playbackTimeSec);
     }
+
+    // 9. Active Anime Comic Speech Bubble ("מי נתן לך רישיון?!" / "יאללה סע אח שלי!" / "אדוני, אתה יכול לנסוע!")
+    if (state.speechBubble && timestampMs < state.speechBubble.expiresAt) {
+      const bx =
+        state.speechBubble.laneIndex >= 0
+          ? this.roadLeft + state.speechBubble.laneIndex * laneWidth + laneWidth / 2
+          : width / 2;
+      const by = state.speechBubble.fromBooth ? this.boothY + 46 : Math.max(170, playerCarY - 46);
+      this._drawSpeechBubble(ctx, bx, by, state.speechBubble.text, state.speechBubble.tone);
+    }
+  }
+
+  _drawSunnyScenery(ctx, width, height) {
+    // Sunny Mediterranean countryside shoulders
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, "#7dd3fc");
+    bg.addColorStop(0.22, "#bef264");
+    bg.addColorStop(0.65, "#d9f99d");
+    bg.addColorStop(1, "#fde68a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Soft golden hillside patches on left & right shoulders
+    ctx.fillStyle = "#a3e635";
+    ctx.beginPath();
+    ctx.ellipse(24, 240, 62, 160, 0.1, 0, Math.PI * 2);
+    ctx.ellipse(width - 24, 340, 64, 190, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute anime olive/cypress trees along shoulders
+    const treePositions = [
+      [34, 165],
+      [28, 310],
+      [38, 465],
+      [width - 34, 190],
+      [width - 28, 360],
+      [width - 36, 510],
+    ];
+    for (const [tx, ty] of treePositions) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(tx + 4, ty + 6, 16, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#16a34a";
+      ctx.strokeStyle = "#14532d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(tx - 4, ty - 4, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawBotAvatars(ctx, evaluation, laneWidth) {
+    // Group non-player strategies by chosen lane so badges stack cleanly
+    const byLane = new Map();
+    for (const s of evaluation.strategies) {
+      if (!byLane.has(s.chosen_lane)) byLane.set(s.chosen_lane, []);
+      byLane.get(s.chosen_lane).push(s.strategy);
+    }
+
+    for (const [laneIdx, strats] of byLane.entries()) {
+      const cx = this.roadLeft + laneIdx * laneWidth + laneWidth / 2;
+      let y = this.commitLineY - 12;
+      for (const sName of strats) {
+        const info = BOT_AVATARS[sName];
+        if (!info) continue;
+        const label = `${info.emoji} ${info.label}`;
+        ctx.font = "700 11px Fredoka, Rubik, sans-serif";
+        const tw = ctx.measureText(label).width + 16;
+
+        ctx.fillStyle = sName === "Oracle" ? "#dcfce7" : "#ffffff";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx - tw / 2, y - 18, tw, 22, 999);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.textAlign = "center";
+        ctx.fillText(label, cx, y - 3.5);
+        y -= 26;
+      }
+    }
+  }
+
+  _drawSpeechBubble(ctx, cx, cy, text, tone = "warn") {
+    ctx.save();
+    ctx.font = "800 13.5px Rubik, Fredoka, sans-serif";
+    const padX = 16;
+    const tw = Math.min(280, ctx.measureText(text).width + padX * 2);
+    const clampedX = Math.max(tw / 2 + 12, Math.min(this.canvas.width - tw / 2 - 12, cx));
+    const bh = 34;
+
+    ctx.fillStyle = tone === "good" ? "#dcfce7" : "#fef08a";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(clampedX - tw / 2, cy - bh / 2, tw, bh, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Little comic pointer triangle
+    ctx.beginPath();
+    ctx.moveTo(clampedX - 7, cy + bh / 2);
+    ctx.lineTo(clampedX, cy + bh / 2 + 9);
+    ctx.lineTo(clampedX + 7, cy + bh / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.fillText(text, clampedX, cy + 5);
+    ctx.restore();
   }
 
   _renderStaticQueues(ctx, state, laneWidth, pulse, isFinished) {
@@ -196,7 +323,7 @@ export class CheckpointRenderer {
       if (pubLane.is_closed) continue;
 
       const vehicles = revealedLanes ? revealedLanes[i].vehicles : pubLane.visible_vehicles;
-      const startY = this.boothY + 30;
+      const startY = this.boothY + 32;
       const maxQueueY = this.commitLineY - 22;
 
       let cursorY = startY;
@@ -206,16 +333,17 @@ export class CheckpointRenderer {
       }
 
       const totalRawH = vehicles.reduce(
-        (acc, v) => acc + (VEHICLE_STYLES[v.category]?.h || 42) + 8,
+        (acc, v) => acc + (VEHICLE_DIMS[v.category]?.h || 46) + 8,
         0
       );
       const availH = Math.max(110, maxQueueY - cursorY);
       const scale = totalRawH > availH ? Math.max(0.55, availH / totalRawH) : 1.0;
 
-      for (const v of vehicles) {
-        const spec = VEHICLE_STYLES[v.category] || VEHICLE_STYLES.sedan;
-        const vw = Math.min(laneWidth - 22, spec.w * scale);
-        const vh = spec.h * scale;
+      for (let idx = 0; idx < vehicles.length; idx++) {
+        const v = vehicles[idx];
+        const dims = VEHICLE_DIMS[v.category] || VEHICLE_DIMS.sedan;
+        const vw = Math.min(laneWidth - 20, dims.w * scale);
+        const vh = dims.h * scale;
         const isChecked = Boolean(revealedLanes && v.has_extended_check);
         this._drawVehicle(
           ctx,
@@ -223,9 +351,7 @@ export class CheckpointRenderer {
           cursorY + vh / 2,
           vw,
           vh,
-          v.category,
-          Boolean(v.is_cargo),
-          spec,
+          v,
           isChecked,
           isChecked ? v.extended_check_sec : 0,
           0,
@@ -246,10 +372,9 @@ export class CheckpointRenderer {
 
       const lx = this.roadLeft + i * laneWidth;
       const cx = lx + laneWidth / 2;
-      const startY = this.boothY + 30;
+      const startY = this.boothY + 32;
       const maxQueueY = this.commitLineY - 22;
 
-      // Determine remaining vehicles & front vehicle service progress at time t
       let cumTime = 0;
       const remaining = [];
       let frontProgress = 0;
@@ -272,29 +397,26 @@ export class CheckpointRenderer {
 
       if (remaining.length === 0) {
         gateStates[i] = "done";
-        if (i === state.playerLane) {
-          playerLaneTailY.y = startY;
-        }
+        if (i === state.playerLane) playerLaneTailY.y = startY;
         continue;
       }
 
       gateStates[i] = frontInCheck ? "check" : "open";
 
       const totalRawH = remaining.reduce(
-        (acc, v) => acc + (VEHICLE_STYLES[v.category]?.h || 42) + 8,
+        (acc, v) => acc + (VEHICLE_DIMS[v.category]?.h || 46) + 8,
         0
       );
       const availH = Math.max(110, maxQueueY - startY);
       const scale = totalRawH > availH ? Math.max(0.55, availH / totalRawH) : 1.0;
 
-      // Smooth upward glide as front vehicle finishes
       let cursorY = startY - frontProgress * 12;
 
       for (let idx = 0; idx < remaining.length; idx++) {
         const v = remaining[idx];
-        const spec = VEHICLE_STYLES[v.category] || VEHICLE_STYLES.sedan;
-        const vw = Math.min(laneWidth - 22, spec.w * scale);
-        const vh = spec.h * scale;
+        const dims = VEHICLE_DIMS[v.category] || VEHICLE_DIMS.sedan;
+        const vw = Math.min(laneWidth - 20, dims.w * scale);
+        const vh = dims.h * scale;
         const isFront = idx === 0;
         const showCheck = isFront && frontInCheck;
 
@@ -304,9 +426,7 @@ export class CheckpointRenderer {
           cursorY + vh / 2,
           vw,
           vh,
-          v.category,
-          Boolean(v.is_cargo),
-          spec,
+          v,
           showCheck,
           showCheck ? v.extended_check_sec : 0,
           isFront ? frontProgress : 0,
@@ -315,43 +435,54 @@ export class CheckpointRenderer {
         cursorY += vh + 8 * scale;
       }
 
-      if (i === state.playerLane) {
-        playerLaneTailY.y = cursorY;
-      }
+      if (i === state.playerLane) playerLaneTailY.y = cursorY;
     }
   }
 
   _drawBoomGatesAndBooths(ctx, lanes, laneWidth, gateStates) {
     const numLanes = lanes.length;
 
-    // Guard booths positioned on the curbed islands under the canopy
+    // Anime Guard Booths with little guards peeking through glass
     for (let i = 0; i < numLanes - 1; i++) {
       const divX = this.roadLeft + (i + 1) * laneWidth;
-      ctx.fillStyle = "#334155";
+      ctx.fillStyle = "#e2e8f0";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(divX - 9, this.boothY - 6, 18, 22, 4);
+      ctx.roundRect(divX - 11, this.boothY - 6, 22, 24, 5);
       ctx.fill();
-      // Warm lit booth window
-      ctx.fillStyle = "rgba(253, 224, 71, 0.72)";
-      ctx.fillRect(divX - 5, this.boothY - 2, 10, 8);
+      ctx.stroke();
+
+      // Glass window
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(divX - 7, this.boothY - 2, 14, 11);
+
+      // Cute mini guard head & cap inside booth
+      ctx.fillStyle = "#fed7aa";
+      ctx.beginPath();
+      ctx.arc(divX, this.boothY + 5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(divX - 4, this.boothY + 0.5, 8, 2.5);
     }
 
-    // Boom gate arms across each open lane
+    // Boom gates across each open lane
     for (let i = 0; i < numLanes; i++) {
       if (lanes[i].is_closed) continue;
       const lx = this.roadLeft + i * laneWidth;
-      const gateY = this.boothY + 12;
+      const gateY = this.boothY + 14;
       const gs = gateStates[i];
       const isUp = gs === "done";
 
       ctx.save();
-      ctx.translate(lx + 10, gateY);
-      if (isUp) {
-        ctx.rotate(-0.95); // lifted open
-      }
-      const armLen = laneWidth - 22;
-      ctx.fillStyle = gs === "check" ? "#ef4444" : isUp ? "#10b981" : "#f8fafc";
-      ctx.fillRect(0, -2, armLen, 4);
+      ctx.translate(lx + 12, gateY);
+      if (isUp) ctx.rotate(-0.98);
+      const armLen = laneWidth - 24;
+      ctx.fillStyle = gs === "check" ? "#ef4444" : isUp ? "#22c55e" : "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(0, -2.5, armLen, 5);
+      ctx.strokeRect(0, -2.5, armLen, 5);
       if (!isUp) {
         ctx.fillStyle = "#ef4444";
         for (let sx = 6; sx < armLen - 6; sx += 14) {
@@ -363,29 +494,29 @@ export class CheckpointRenderer {
   }
 
   _drawPlaybackClock(ctx, timeSec) {
-    const label = `5x SIM  ${timeSec.toFixed(1)}s`;
+    const label = `5x SIM · ${timeSec.toFixed(1)}s`;
     ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = "#fef08a";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(this.roadRight - 126, 26, 118, 26, 6);
+    ctx.roundRect(this.roadRight - 134, 24, 126, 28, 9);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#fcd34d";
-    ctx.font = "700 11.5px JetBrains Mono, monospace";
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 12px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(label, this.roadRight - 67, 43);
+    ctx.fillText(label, this.roadRight - 71, 42);
     ctx.restore();
   }
 
   _drawCommitLine(ctx, roadWidth, isLocked) {
     ctx.save();
     const y = this.commitLineY + 14;
-    ctx.strokeStyle = isLocked ? "rgba(239, 68, 68, 0.78)" : "rgba(245, 158, 11, 0.65)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = isLocked ? "#ef4444" : "#fef08a";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 6]);
     ctx.beginPath();
     ctx.moveTo(this.roadLeft + 6, y);
     ctx.lineTo(this.roadRight - 6, y);
@@ -393,15 +524,18 @@ export class CheckpointRenderer {
     ctx.setLineDash([]);
 
     const label = this.i18n.t("canvasCommitLine");
-    ctx.font = "700 10px Space Grotesk, Heebo, sans-serif";
-    const tw = ctx.measureText(label).width + 18;
+    ctx.font = "700 10.5px Fredoka, Rubik, sans-serif";
+    const tw = ctx.measureText(label).width + 20;
     const cx = this.roadLeft + roadWidth / 2;
-    ctx.fillStyle = isLocked ? "rgba(127, 29, 29, 0.92)" : "rgba(15, 23, 42, 0.9)";
+    ctx.fillStyle = isLocked ? "#dc2626" : "#0f172a";
+    ctx.strokeStyle = isLocked ? "#fef2f2" : "#facc15";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(cx - tw / 2, y - 9, tw, 18, 5);
+    ctx.roundRect(cx - tw / 2, y - 10, tw, 20, 999);
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = isLocked ? "#fecaca" : "#fde68a";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     ctx.fillText(label, cx, y + 3.5);
     ctx.restore();
@@ -409,9 +543,9 @@ export class CheckpointRenderer {
 
   _drawDashedApproachLine(ctx, x, topY, bottomY) {
     ctx.save();
-    ctx.strokeStyle = "rgba(226, 232, 240, 0.25)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 14]);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([13, 13]);
     ctx.beginPath();
     ctx.moveTo(x, topY);
     ctx.lineTo(x, bottomY);
@@ -421,288 +555,323 @@ export class CheckpointRenderer {
 
   _drawRoadArrow(ctx, cx, y) {
     ctx.save();
-    ctx.fillStyle = "rgba(226, 232, 240, 0.16)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
     ctx.beginPath();
     ctx.moveTo(cx, y - 20);
-    ctx.lineTo(cx + 11, y - 4);
-    ctx.lineTo(cx + 4.5, y - 4);
-    ctx.lineTo(cx + 4.5, y + 16);
-    ctx.lineTo(cx - 4.5, y + 16);
-    ctx.lineTo(cx - 4.5, y - 4);
-    ctx.lineTo(cx - 11, y - 4);
+    ctx.lineTo(cx + 12, y - 4);
+    ctx.lineTo(cx + 5, y - 4);
+    ctx.lineTo(cx + 5, y + 16);
+    ctx.lineTo(cx - 5, y + 16);
+    ctx.lineTo(cx - 5, y - 4);
+    ctx.lineTo(cx - 12, y - 4);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
   _drawCurbedDivider(ctx, x, topY, bottomY, pulse) {
-    const curbW = 7;
+    const curbW = 8;
     const segH = 15;
     for (let y = topY, idx = 0; y < bottomY; y += segH, idx++) {
-      ctx.fillStyle = idx % 2 === 0 ? "#cbd5e1" : "#1e293b";
+      ctx.fillStyle = idx % 2 === 0 ? "#f8fafc" : "#1e293b";
       ctx.fillRect(x - curbW / 2, y, curbW, Math.min(segH, bottomY - y));
     }
 
     const noseY = bottomY + 1;
-    ctx.fillStyle = "#dc2626";
+    ctx.fillStyle = "#ea580c";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(x - 9, noseY, 18, 12, 3);
+    ctx.roundRect(x - 10, noseY, 20, 13, 4);
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = "#f8fafc";
-    ctx.fillRect(x - 6, noseY + 4.5, 12, 2.5);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 6, noseY + 5, 12, 3);
 
-    ctx.fillStyle = `rgba(251, 191, 36, ${0.4 + 0.6 * pulse})`;
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.45 + 0.55 * pulse})`;
     ctx.beginPath();
-    ctx.arc(x, noseY + 6, 3.5, 0, Math.PI * 2);
+    ctx.arc(x, noseY + 6.5, 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
   _drawOuterEdges(ctx, height) {
-    ctx.fillStyle = "#ca8a04";
-    ctx.fillRect(this.roadLeft - 3, 0, 3, height);
-    ctx.fillRect(this.roadRight, 0, 3, height);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(this.roadLeft - 5, 0, 5, height);
+    ctx.fillRect(this.roadRight, 0, 5, height);
 
     for (let y = 155; y < height - 55; y += 54) {
-      ctx.fillStyle = "#eab308";
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#854d0e";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(this.roadRight + 15, y, 5.5, 0, Math.PI * 2);
+      ctx.arc(this.roadRight + 16, y, 6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#854d0e";
-      ctx.beginPath();
-      ctx.arc(this.roadRight + 17, y + 1.5, 2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
     }
   }
 
   _drawClosedLaneOverlay(ctx, lx, laneWidth, height, pulse) {
-    ctx.fillStyle = "rgba(239, 68, 68, 0.1)";
+    ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
     ctx.fillRect(lx + 4, this.boothY, laneWidth - 8, height - this.boothY);
 
     const barrierY = this.commitLineY - 24;
-    const bw = laneWidth - 22;
-    const bx = lx + 11;
+    const bw = laneWidth - 20;
+    const bx = lx + 10;
 
     ctx.fillStyle = "#ea580c";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(bx, barrierY, bw, 20, 4);
+    ctx.roundRect(bx, barrierY, bw, 22, 5);
     ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
     for (let sx = bx + 7; sx < bx + bw - 9; sx += 16) {
-      ctx.fillRect(sx, barrierY + 5, 7, 9);
+      ctx.fillRect(sx, barrierY + 6, 7, 10);
     }
 
-    const beaconAlpha = 0.4 + 0.6 * pulse;
-    ctx.fillStyle = `rgba(251, 191, 36, ${beaconAlpha})`;
+    const beaconAlpha = 0.45 + 0.55 * pulse;
+    ctx.fillStyle = `rgba(250, 204, 21, ${beaconAlpha})`;
     ctx.beginPath();
-    ctx.arc(bx + 12, barrierY - 3, 4.5, 0, Math.PI * 2);
-    ctx.arc(bx + bw - 12, barrierY - 3, 4.5, 0, Math.PI * 2);
+    ctx.arc(bx + 12, barrierY - 4, 5, 0, Math.PI * 2);
+    ctx.arc(bx + bw - 12, barrierY - 4, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fca5a5";
-    ctx.font = "700 11px Space Grotesk, Heebo, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#991b1b";
+    ctx.lineWidth = 3;
+    ctx.font = "800 12px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(this.i18n.t("canvasClosed"), lx + laneWidth / 2, barrierY + 38);
+    ctx.strokeText(this.i18n.t("canvasClosed"), lx + laneWidth / 2, barrierY + 40);
+    ctx.fillText(this.i18n.t("canvasClosed"), lx + laneWidth / 2, barrierY + 40);
   }
 
   _drawOcclusionCloud(ctx, cx, cy, maxW) {
     ctx.save();
-    ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
-    ctx.strokeStyle = "rgba(203, 213, 225, 0.42)";
-    ctx.setLineDash([4, 4]);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.roundRect(cx - maxW / 2, cy - 16, maxW, 32, 8);
+    ctx.roundRect(cx - maxW / 2, cy - 16, maxW, 32, 10);
     ctx.fill();
     ctx.stroke();
 
     ctx.setLineDash([]);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "700 11px Space Grotesk, Heebo, sans-serif";
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 11px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`? ${this.i18n.t("canvasHidden")}`, cx, cy + 3.5);
+    ctx.fillText(`? ${this.i18n.t("canvasHidden")}`, cx, cy + 4);
     ctx.restore();
   }
 
-  _drawVehicle(
-    ctx,
-    cx,
-    cy,
-    w,
-    h,
-    category,
-    isCargo,
-    spec,
-    isChecked,
-    checkSec,
-    progress,
-    pulse
-  ) {
+  _colorForVehicle(v) {
+    if (v.category === "van") return { color: "#f8fafc", roof: "#e2e8f0" };
+    if (v.category === "truck") return { color: "#fb923c", roof: "#fed7aa" };
+    if (v.category === "bus") return { color: "#14b8a6", roof: "#99f6e4" };
+    // Deterministic bright anime car color based on vehicle id
+    let hash = 0;
+    for (let i = 0; i < v.id.length; i++) hash = (hash * 31 + v.id.charCodeAt(i)) % 997;
+    return SEDAN_PALETTE[hash % SEDAN_PALETTE.length];
+  }
+
+  _drawVehicle(ctx, cx, cy, w, h, v, isChecked, checkSec, progress, pulse) {
     const x = cx - w / 2;
     const y = cy - h / 2;
+    const spec = this._colorForVehicle(v);
 
-    // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    // Crisp cartoon shadow
+    ctx.fillStyle = "rgba(15, 23, 42, 0.32)";
     ctx.beginPath();
-    ctx.roundRect(x + 2, y + 3, w, h, 6);
+    ctx.roundRect(x + 3, y + 4, w, h, 8);
     ctx.fill();
 
     // Side mirrors
     ctx.fillStyle = spec.color;
-    ctx.fillRect(x - 2, y + h * 0.22, 2, 5);
-    ctx.fillRect(x + w, y + h * 0.22, 2, 5);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(x - 3, y + h * 0.24, 3, 5);
+    ctx.fillRect(x + w, y + h * 0.24, 3, 5);
 
-    // Main body
+    // Main body with crisp anime ink outline
     ctx.fillStyle = spec.color;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 6);
+    ctx.roundRect(x, y, w, h, 8);
     ctx.fill();
+    ctx.stroke();
 
-    if (category === "truck") {
-      ctx.fillStyle = "#fff7ed";
+    if (v.category === "truck") {
+      // Cargo bed + cab + cute driver
+      ctx.fillStyle = "#fef3c7";
       ctx.beginPath();
-      ctx.roundRect(x + 2.5, y + h * 0.28, w - 5, h * 0.67, 3);
+      ctx.roundRect(x + 3, y + h * 0.3, w - 6, h * 0.65, 4);
       ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(x + 4, y + h * 0.1, w - 8, 5);
-    } else if (category === "bus") {
+      ctx.strokeRect(x + 3, y + h * 0.3, w - 6, h * 0.65);
+
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillRect(x + 4, y + h * 0.1, w - 8, 9);
+      this._drawMiniDriver(ctx, cx - 4, y + h * 0.15, "#1e293b");
+    } else if (v.category === "bus") {
+      // Colorful city bus roof + AC pods + windshield
       ctx.fillStyle = spec.roof;
       ctx.beginPath();
-      ctx.roundRect(x + 3, y + 6, w - 6, h - 12, 4);
+      ctx.roundRect(x + 3, y + 6, w - 6, h - 12, 5);
       ctx.fill();
-      ctx.fillStyle = "#ca8a04";
-      ctx.fillRect(cx - 7, y + h * 0.3, 14, 9);
-      ctx.fillRect(cx - 7, y + h * 0.6, 14, 9);
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(x + 4, y + 4, w - 8, 5);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(x + 3, y + h * 0.45, w - 6, 4);
+      ctx.fillStyle = "#0f766e";
+      ctx.fillRect(cx - 8, y + h * 0.25, 16, 10);
+      ctx.fillRect(cx - 8, y + h * 0.6, 16, 10);
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillRect(x + 4, y + 4, w - 8, 8);
+      this._drawMiniDriver(ctx, cx - 5, y + 8, "#0f172a");
     } else {
+      // Sedan / Van cabin, blue-tinted windshield & cute anime driver inside!
       ctx.fillStyle = spec.roof;
       ctx.beginPath();
-      ctx.roundRect(x + 4, y + h * 0.24, w - 8, h * 0.5, 4);
+      ctx.roundRect(x + 4, y + h * 0.28, w - 8, h * 0.46, 5);
       ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(x + 5, y + h * 0.14, w - 10, Math.max(4, h * 0.1));
 
-      // Neutral Commercial Cargo / Loaded Roof-Rack visual indicator
-      if (isCargo) {
-        // Strapped cargo box on roof + amber commercial beacon strip
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillRect(x + 4.5, y + h * 0.13, w - 9, Math.max(7, h * 0.16));
+      this._drawMiniDriver(ctx, cx - 3, y + h * 0.2, "#334155");
+
+      // Neutral Commercial Cargo / Loaded Roof-Rack
+      if (v.is_cargo) {
         ctx.fillStyle = "#b45309";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.roundRect(x + 5, y + h * 0.3, w - 10, h * 0.4, 3);
+        ctx.roundRect(x + 5, y + h * 0.34, w - 10, h * 0.36, 4);
         ctx.fill();
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(x + 5.5, y + h * 0.3, w - 11, h * 0.4);
-        // Tie-down cross straps
-        ctx.beginPath();
-        ctx.moveTo(x + 5, y + h * 0.5);
-        ctx.lineTo(x + w - 5, y + h * 0.5);
         ctx.stroke();
-        // Subtle amber outline halo so players spot high-check-risk cargo quickly
-        ctx.strokeStyle = `rgba(245, 158, 11, ${0.55 + 0.35 * pulse})`;
-        ctx.lineWidth = 1.5;
+
         ctx.beginPath();
-        ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 7);
+        ctx.moveTo(x + 5, y + h * 0.52);
+        ctx.lineTo(x + w - 5, y + h * 0.52);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.6 + 0.4 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 9);
         ctx.stroke();
       }
     }
 
     // Brake lights
     ctx.fillStyle = "#ef4444";
-    ctx.fillRect(x + 3, y + h - 3.5, 6, 2.5);
-    ctx.fillRect(x + w - 9, y + h - 3.5, 6, 2.5);
+    ctx.fillRect(x + 4, y + h - 4, 6, 3);
+    ctx.fillRect(x + w - 10, y + h - 4, 6, 3);
 
-    ctx.fillStyle = "rgba(239, 68, 68, 0.24)";
-    ctx.beginPath();
-    ctx.ellipse(cx, y + h + 2, w * 0.42, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Service progress bar on front vehicle during 5x playback
+    // Service progress bar during 5x playback
     if (progress > 0 && progress < 1) {
-      const bw = w + 6;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(cx - bw / 2, y - 7, bw, 4);
-      ctx.fillStyle = isChecked ? "#ef4444" : "#10b981";
-      ctx.fillRect(cx - bw / 2, y - 7, bw * progress, 4);
+      const bw = w + 8;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(cx - bw / 2, y - 8, bw, 5);
+      ctx.fillStyle = isChecked ? "#ef4444" : "#22c55e";
+      ctx.fillRect(cx - bw / 2 + 1, y - 7, (bw - 2) * progress, 3);
     }
 
-    // Extended check callout bubble
+    // Comic "!!!" + CHECK badge
     if (isChecked) {
       const txt =
         checkSec > 0
-          ? `${this.i18n.t("canvasCheck")} +${Math.round(checkSec)}s`
-          : this.i18n.t("canvasCheck");
-      ctx.font = "700 9.5px JetBrains Mono, Space Grotesk, sans-serif";
-      const tw = Math.max(52, ctx.measureText(txt).width + 12);
-      ctx.fillStyle = `rgba(220, 38, 38, ${0.84 + 0.16 * pulse})`;
+          ? `!!! ${this.i18n.t("canvasCheck")} +${Math.round(checkSec)}s`
+          : `!!! ${this.i18n.t("canvasCheck")}`;
+      ctx.font = "800 10px Fredoka, Rubik, sans-serif";
+      const tw = Math.max(60, ctx.measureText(txt).width + 14);
+      ctx.fillStyle = `rgba(220, 38, 38, ${0.88 + 0.12 * pulse})`;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(cx - tw / 2, cy - 9, tw, 18, 5);
+      ctx.roundRect(cx - tw / 2, cy - 10, tw, 20, 6);
       ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
-      ctx.fillText(txt, cx, cy + 3);
+      ctx.fillText(txt, cx, cy + 3.5);
     }
   }
 
+  _drawMiniDriver(ctx, x, y, hairColor) {
+    // Cute tiny anime head peeking through the windshield
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hairColor;
+    ctx.beginPath();
+    ctx.arc(x, y - 1.2, 3.2, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+
   _drawPlayerCar(ctx, cx, cy, isLocked, pulse) {
-    const w = 30;
-    const h = 46;
+    const w = 34;
+    const h = 50;
     const x = cx - w / 2;
     const y = cy - h / 2;
 
-    const cone = ctx.createLinearGradient(cx, y, cx, y - 54);
-    cone.addColorStop(0, "rgba(254, 243, 199, 0.42)");
-    cone.addColorStop(1, "rgba(254, 243, 199, 0)");
-    ctx.fillStyle = cone;
+    // Cute exhaust puffs
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + 0.25 * pulse})`;
     ctx.beginPath();
-    ctx.moveTo(x + 4, y);
-    ctx.lineTo(x - 13, y - 54);
-    ctx.lineTo(x + w + 13, y - 54);
-    ctx.lineTo(x + w - 4, y);
-    ctx.closePath();
+    ctx.arc(cx - 8, y + h + 6, 4 + pulse * 2, 0, Math.PI * 2);
+    ctx.arc(cx + 8, y + h + 8, 3 + pulse * 2, 0, Math.PI * 2);
     ctx.fill();
 
+    // Status aura ring
     ctx.strokeStyle = isLocked
-      ? `rgba(239, 68, 68, ${0.6 + 0.35 * pulse})`
-      : `rgba(16, 185, 129, ${0.5 + 0.4 * pulse})`;
-    ctx.lineWidth = 2;
+      ? `rgba(239, 68, 68, ${0.7 + 0.3 * pulse})`
+      : `rgba(34, 197, 94, ${0.65 + 0.35 * pulse})`;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(x - 5, y - 5, w + 10, h + 10, 10);
+    ctx.roundRect(x - 5, y - 5, w + 10, h + 10, 12);
     ctx.stroke();
 
-    ctx.fillStyle = "#e2e8f0";
+    // Sporty yellow-and-white hatchback (just like the inspiration image!)
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 7);
+    ctx.roundRect(x, y, w, h, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // White sporty roof
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(x + 5, y + 14, w - 10, 22, 5);
     ctx.fill();
 
-    ctx.fillStyle = "#f8fafc";
-    ctx.beginPath();
-    ctx.roundRect(x + 5, y + 12, w - 10, 21, 4);
-    ctx.fill();
+    // Windshield + smiling driver
+    ctx.fillStyle = "#7dd3fc";
+    ctx.fillRect(x + 5, y + 7, w - 10, 8);
+    this._drawMiniDriver(ctx, cx - 3, y + 11, "#1e293b");
 
+    // YOU badge
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(x + 5, y + 6.5, w - 10, 6);
-
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 9px Space Grotesk, Heebo, sans-serif";
+    ctx.font = "800 9.5px Fredoka, Rubik, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(this.i18n.t("canvasYou"), cx, cy + 4);
+    ctx.fillText(this.i18n.t("canvasYou"), cx, cy + 5);
   }
 
   _drawCanopy(ctx, lanes, laneWidth, state, isPlayback, isFinished, pulse) {
     const numLanes = lanes.length;
 
-    const grad = ctx.createLinearGradient(0, 20, 0, this.boothY);
-    grad.addColorStop(0, "#3b4659");
-    grad.addColorStop(0.55, "#273142");
-    grad.addColorStop(1, "#18202c");
+    // Wide bright steel anime checkpoint canopy with crisp dark border
+    const grad = ctx.createLinearGradient(0, 18, 0, this.boothY);
+    grad.addColorStop(0, "#e2e8f0");
+    grad.addColorStop(0.5, "#94a3b8");
+    grad.addColorStop(1, "#475569");
     ctx.fillStyle = grad;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(this.roadLeft - 14, 20, this.roadRight - this.roadLeft + 28, 74, 8);
+    ctx.roundRect(this.roadLeft - 16, 18, this.roadRight - this.roadLeft + 32, 78, 10);
     ctx.fill();
-
-    ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     for (let i = 0; i < numLanes; i++) {
@@ -710,32 +879,43 @@ export class CheckpointRenderer {
       const cx = lx + laneWidth / 2;
       const lane = lanes[i];
 
-      ctx.fillStyle = "#0c1017";
+      // Blue/Red Lane Number Pill at top of canopy
+      ctx.fillStyle = lane.is_closed ? "#dc2626" : "#2563eb";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(cx - 22, 30, 44, 23, 5);
+      ctx.roundRect(cx - 16, 11, 32, 22, 6);
       ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 13px Fredoka, Rubik, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${i + 1}`, cx, 27);
+
+      // LED digital board on canopy
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 32, 40, 64, 46, 7);
+      ctx.fill();
+      ctx.stroke();
 
       if (lane.is_closed) {
-        ctx.fillStyle = `rgba(239, 68, 68, ${0.7 + 0.3 * pulse})`;
-        ctx.font = "700 14px Space Grotesk, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("✕", cx, 46);
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.75 + 0.25 * pulse})`;
+        ctx.font = "800 16px Fredoka, sans-serif";
+        ctx.fillText("✕", cx, 62);
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = "700 9.5px Fredoka, Rubik, sans-serif";
+        ctx.fillText(this.i18n.t("canvasClosed"), cx, 78);
       } else {
-        ctx.fillStyle = "#10b981";
-        ctx.font = "700 13px Space Grotesk, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("▼", cx, 46);
-      }
-
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "700 12px Space Grotesk, Heebo, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`${this.i18n.t("canvasLanePrefix")}${i + 1}`, cx, 71);
-
-      if (!lane.is_closed) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "500 10.5px JetBrains Mono, monospace";
-        ctx.fillText(`μ=${lane.mu.toFixed(2)}`, cx, 86);
+        ctx.fillStyle = "#4ade80";
+        ctx.font = "800 14px Fredoka, sans-serif";
+        ctx.fillText("▼", cx, 59);
+        ctx.fillStyle = "#bae6fd";
+        ctx.font = "700 11px Fredoka, sans-serif";
+        ctx.fillText(`μ=${lane.mu.toFixed(2)}`, cx, 78);
       }
 
       // Live timer during playback OR final revealed wait time when finished
@@ -745,17 +925,17 @@ export class CheckpointRenderer {
         const displaySec = isDone ? gtLane.actual_wait_sec : state.playbackTimeSec;
         const isOracle = isFinished && state.evaluation.oracle_lane === i;
 
-        ctx.fillStyle = isOracle
-          ? "#059669"
-          : isDone
-            ? "#0f766e"
-            : "#1e293b";
+        ctx.fillStyle = isOracle ? "#16a34a" : isDone ? "#0284c7" : "#0f172a";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(cx - 28, this.boothY + 2, 56, 20, 5);
+        ctx.roundRect(cx - 30, this.boothY + 2, 60, 21, 6);
         ctx.fill();
+        ctx.stroke();
+
         ctx.fillStyle = "#ffffff";
-        ctx.font = "700 10.5px JetBrains Mono, monospace";
-        ctx.fillText(`${displaySec.toFixed(1)}s`, cx, this.boothY + 15.5);
+        ctx.font = "800 11px Fredoka, Rubik, sans-serif";
+        ctx.fillText(`${displaySec.toFixed(1)}s`, cx, this.boothY + 16);
       }
     }
   }
